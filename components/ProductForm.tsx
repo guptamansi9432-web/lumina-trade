@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { saveProduct } from '@/app/(app)/stock/actions'
 
 type P = Record<string, any>
-export default function ProductForm({ product, categories }: { product?: P; categories: string[] }) {
+type Category = { id: string; name: string }
+
+export default function ProductForm({ product, categories }: { product?: P; categories: Category[] }) {
   const [state, action, pending] = useActionState(saveProduct, undefined)
   const f = (name: string, label: string, opts: { type?: string; step?: string; disabled?: boolean } = {}) => (
     <div><label className="label">{label}</label>
@@ -16,9 +18,16 @@ export default function ProductForm({ product, categories }: { product?: P; cate
       {product && <input type="hidden" name="id" value={product.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
         {f('name', 'Product Name')}{f('sku', 'SKU / Product Code')}
-        <div><label className="label">Category</label>
-          <input name="category" list="cats" defaultValue={product?.categories?.name ?? ''} className="input" />
-          <datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist></div>
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="label mb-0">Category</label>
+            <Link href="/stock" className="text-xs text-brand hover:underline">+ Manage categories</Link>
+          </div>
+          <select name="category_id" defaultValue={product?.category_id ?? ''} className="input">
+            <option value="">{categories.length ? 'Select category (optional)' : 'Uncategorized — add categories in Stock'}</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
         {f('unit', 'Unit')}
         {f('purchase_price', 'Purchase Price', { type: 'number', step: '0.01' })}
         {f('selling_price', 'Selling Price', { type: 'number', step: '0.01' })}

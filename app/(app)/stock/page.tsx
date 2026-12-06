@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Pencil, Trash2, Plus, Eye } from 'lucide-react'
 import ActionButton from '@/components/ActionButton'
+import CategoryManager from '@/components/CategoryManager'
 import { createClient } from '@/lib/supabase/server'
 import { money, num } from '@/lib/utils'
 import { deleteProduct } from './actions'
@@ -24,6 +25,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Stock Management</h1>
+      <CategoryManager categories={cats ?? []} />
       <form className="card flex flex-wrap items-center gap-3 p-4">
         <input name="q" defaultValue={q} placeholder="Search product name or SKU…" className="input max-w-sm" />
         <select name="category" defaultValue={category} className="input w-auto"><option value="">All Categories</option>
