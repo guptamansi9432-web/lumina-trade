@@ -1,7 +1,7 @@
 'use client'
 import { useActionState } from 'react'
 type Act = (s: any, f: FormData) => Promise<{ error?: string; message?: string } | undefined>
-const Msg = ({ s }: { s: any }) => s?.error ? <span className="text-xs text-red-600">{s.error}</span> : s?.message ? <span className="text-xs text-green-700">{s.message}</span> : null
+const Msg = ({ s }: { s: any }) => s?.error ? <span className="text-xs text-red-600 dark:text-red-400">{s.error}</span> : s?.message ? <span className="text-xs text-green-700 dark:text-green-400">{s.message}</span> : null
 export function PaymentForm({ kind, id, outstanding, action }: { kind: string; id: string; outstanding: number; action: Act }) {
   const [s, fa, pending] = useActionState(action, undefined)
   return (<form action={fa} className="flex flex-wrap items-end gap-2 print:hidden">

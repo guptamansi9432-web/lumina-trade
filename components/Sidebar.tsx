@@ -19,24 +19,24 @@ const nav = [
 export default function Sidebar() {
   const path = usePathname()
   return (
-    <aside className="print:hidden sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white p-4">
+    <aside className="print:hidden sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <div className="mb-6 flex shrink-0 items-center gap-3 px-2">
-        <div className="rounded-lg bg-brand p-2 text-white"><Lightbulb size={18} /></div>
-        <div><div className="font-bold leading-4">LuminaTrade</div><div className="text-xs text-slate-500">Inventory & Trade</div></div>
+        <div className="rounded-lg bg-[#4c0bb0] p-2 text-white"><Lightbulb size={18} /></div>
+        <div><div className="font-bold leading-4">LuminaTrade</div><div className="text-xs text-slate-500 dark:text-slate-400">Inventory & Trade</div></div>
       </div>
       <nav className="min-h-0 flex-1 space-y-1">
         {nav.map(({ href, label, icon: Icon }) => {
           const active = path === href || path.startsWith(href + '/')
           return (
             <Link key={href} href={href}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${active ? 'bg-brand-soft text-brand' : 'text-slate-600 hover:bg-slate-50'}`}>
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${active ? 'bg-brand-soft text-brand' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
               <Icon size={18} />{label}
             </Link>
           )
         })}
       </nav>
-      <form action={logout} className="mt-2 shrink-0 border-t border-slate-100 pt-3">
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+      <form action={logout} className="mt-2 shrink-0 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50">
           <LogOut size={18} />Logout</button>
       </form>
     </aside>

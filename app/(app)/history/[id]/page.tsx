@@ -12,5 +12,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     ['Quantity', t.quantity == null ? '—' : num(t.quantity)], ['Amount', money(t.amount)], ['Previous stock', t.previous_stock == null ? '—' : num(t.previous_stock)],
     ['Updated stock', t.updated_stock == null ? '—' : num(t.updated_stock)], ['Date & time', fmtDate(t.created_at)], ['Performed by', u?.full_name ?? '—'], ['Description', t.description ?? '—']]
   return (<div className="max-w-2xl space-y-4"><Link href="/history" className="text-sm text-brand">← Back to History</Link><h1 className="text-2xl font-bold">Transaction Details</h1>
-    <div className="card divide-y">{f.map(([k, v]) => <div key={k} className="flex justify-between p-4 text-sm"><span className="text-slate-500">{k}</span><span className="font-medium">{v}</span></div>)}</div></div>)
+    <div className="card divide-y">{f.map(([k, v]) => <div key={k} className="flex justify-between p-4 text-sm"><span className="text-slate-500 dark:text-slate-400">{k}</span><span className="font-medium">{v}</span></div>)}</div></div>)
 }

@@ -49,13 +49,13 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
         <div><label className="label">Notes</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       </div>
       <div className="card overflow-x-auto p-5">
-        <table className="w-full min-w-[640px] text-sm"><thead className="text-left text-slate-500"><tr><th className="pb-2">Product</th><th className="w-28 pb-2">Qty</th><th className="w-36 pb-2">{sale ? 'Selling' : 'Purchase'} price</th><th className="w-32 pb-2 text-right">Total</th><th className="w-10" /></tr></thead>
+        <table className="w-full min-w-[640px] text-sm"><thead className="text-left text-slate-500 dark:text-slate-400"><tr><th className="pb-2">Product</th><th className="w-28 pb-2">Qty</th><th className="w-36 pb-2">{sale ? 'Selling' : 'Purchase'} price</th><th className="w-32 pb-2 text-right">Total</th><th className="w-10" /></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.k}><td className="py-1 pr-2"><select className="input" value={r.product_id} onChange={(e) => pick(r.k, e.target.value)}>
               <option value="">Select product…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}){sale ? ` — ${p.current_stock} ${p.unit}` : ''}</option>)}</select>
-              {over(r) && <div className="text-xs text-red-600">Exceeds available stock</div>}</td>
+              {over(r) && <div className="text-xs text-red-600 dark:text-red-400">Exceeds available stock</div>}</td>
               <td className="py-1 pr-2"><input type="number" min="0" step="any" className="input" value={r.qty} onChange={(e) => setRow(r.k, { qty: e.target.value })} /></td>
-              <td className="py-1 pr-2"><input type="number" min="0" step="0.01" className="input disabled:bg-slate-100" disabled={sale && !canEditPrice} value={r.price} onChange={(e) => setRow(r.k, { price: e.target.value })} /></td>
+              <td className="py-1 pr-2"><input type="number" min="0" step="0.01" className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" disabled={sale && !canEditPrice} value={r.price} onChange={(e) => setRow(r.k, { price: e.target.value })} /></td>
               <td className="py-1 text-right">{money((Number(r.qty) || 0) * (Number(r.price) || 0))}</td>
               <td className="py-1 text-right">{rows.length > 1 && <button type="button" aria-label="Remove" onClick={() => setRows(rows.filter((x) => x.k !== r.k))}><Trash2 size={16} /></button>}</td></tr>))}</tbody></table>
         <button type="button" className="btn-outline mt-3" onClick={() => setRows([...rows, { k: seq++, product_id: '', qty: '1', price: '' }])}><Plus size={16} />Add item</button>
@@ -74,10 +74,10 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
           {!sale && <div className="flex items-center justify-between"><span>Additional charges</span><input type="number" min="0" step="0.01" className="input w-32 text-right" value={charges} onChange={(e) => setCharges(e.target.value)} /></div>}
           {taxEnabled && <div className="flex justify-between"><span>Tax ({taxRate}%)</span><b>{money(tax)}</b></div>}
           <div className="flex justify-between border-t pt-2 text-lg"><span>Grand total</span><b>{money(total)}</b></div>
-          <div className="flex justify-between text-slate-500"><span>Outstanding</span><span>{money(Math.max(total - paid, 0))}</span></div>
+          <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Outstanding</span><span>{money(Math.max(total - paid, 0))}</span></div>
         </div>
       </div>
-      {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
+      {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
       <button className="btn" disabled={pending || !key}>{pending ? 'Saving…' : sale ? 'Save Sale' : 'Save Purchase'}</button>
     </form>
   )

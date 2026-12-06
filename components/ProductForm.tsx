@@ -1,17 +1,24 @@
 'use client'
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import Link from 'next/link'
 import { saveProduct } from '@/app/(app)/stock/actions'
+import { PRODUCT_UNITS } from '@/lib/units'
 
 type P = Record<string, any>
 type Category = { id: string; name: string }
 
 export default function ProductForm({ product, categories }: { product?: P; categories: Category[] }) {
   const [state, action, pending] = useActionState(saveProduct, undefined)
+  const currentUnit = product?.unit ?? 'pcs'
+  const hasCustomLegacyUnit = Boolean(currentUnit && !(PRODUCT_UNITS as readonly string[]).includes(currentUnit))
+  const [unit, setUnit] = useState(currentUnit)
+  const [stockVal, setStockVal] = useState(product ? String(product.current_stock ?? 0) : '')
+  const stockChanged = Boolean(product) && stockVal.trim() !== '' && Number(stockVal) !== Number(product?.current_stock ?? 0)
+
   const f = (name: string, label: string, opts: { type?: string; step?: string; disabled?: boolean } = {}) => (
     <div><label className="label">{label}</label>
       <input name={name} type={opts.type ?? 'text'} step={opts.step} disabled={opts.disabled}
-        defaultValue={product?.[name] ?? ''} className="input disabled:bg-slate-100" /></div>
+        defaultValue={product?.[name] ?? ''} className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" /></div>
   )
   return (
     <form action={action} className="card max-w-3xl space-y-4 p-6">
@@ -28,15 +35,47 @@ export default function ProductForm({ product, categories }: { product?: P; cate
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        {f('unit', 'Unit')}
+        <div>
+          <label className="label">Unit</label>
+          <select name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} className="input">
+            {hasCustomLegacyUnit && (
+              <option value={currentUnit}>{currentUnit} (invalid — select a unit)</option>
+            )}
+            {PRODUCT_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+          </select>
+        </div>
         {f('purchase_price', 'Purchase Price', { type: 'number', step: '0.01' })}
         {f('selling_price', 'Selling Price', { type: 'number', step: '0.01' })}
-        {!product && f('opening_stock', 'Opening Stock', { type: 'number', step: '0.001' })}
+        {!product ? (
+          f('opening_stock', 'Opening Stock', { type: 'number', step: '0.001' })
+        ) : (
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="label mb-0">Current Stock ({unit})</label>
+              <span className="text-xs text-slate-500 dark:text-slate-400">Was {Number(product.current_stock ?? 0)} {product.unit}</span>
+            </div>
+            <input
+              name="current_stock"
+              type="number"
+              step="0.001"
+              required
+              value={stockVal}
+              onChange={(e) => setStockVal(e.target.value)}
+              className="input"
+            />
+          </div>
+        )}
         {f('min_stock', 'Minimum Stock Alert', { type: 'number', step: '0.001' })}
       </div>
+      {stockChanged && (
+        <div>
+          <label className="label">Stock Adjustment Reason (optional)</label>
+          <input name="stock_reason" placeholder="e.g. Physical count, restock, or damaged units" className="input" />
+        </div>
+      )}
       <div><label className="label">Description</label>
         <textarea name="description" defaultValue={product?.description ?? ''} className="input" rows={3} /></div>
-      {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
+      {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
       <div className="flex gap-2"><button className="btn" disabled={pending}>{pending ? 'Saving…' : 'Save Product'}</button>
         <Link href="/stock" className="btn-outline">Cancel</Link></div>
     </form>

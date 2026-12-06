@@ -13,6 +13,6 @@ export default function ExpenseForm({ expense, categories, today }: { expense?: 
       <div><label className="label">Date</label><input name="expense_date" type="date" defaultValue={expense?.expense_date ?? today} className="input" /></div>
       <div><label className="label">Time</label><input name="expense_time" type="time" step="1" defaultValue={expense?.expense_time ?? '12:00:00'} className="input" /></div></div>
     <div><label className="label">Description</label><textarea name="description" rows={3} defaultValue={expense?.description ?? ''} className="input" /></div>
-    {s?.error && <p className="text-sm text-red-600">{s.error}</p>}
+    {s?.error && <p className="text-sm text-red-600 dark:text-red-400">{s.error}</p>}
     <div className="flex gap-2"><button className="btn" disabled={pending}>Save Expense</button><Link href="/expenses" className="btn-outline">Cancel</Link></div></form>)
 }

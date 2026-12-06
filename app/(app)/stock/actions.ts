@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { PRODUCT_UNITS } from '@/lib/units'
 
 export type ProductState = { error?: string } | undefined
 export type CategoryState = { error?: string; message?: string } | undefined
@@ -12,10 +13,16 @@ const schema = z.object({
   sku: z.string().trim().min(1, 'SKU is required'),
   category_id: z.string().uuid('Select a valid category').or(z.literal('')).optional(),
   description: z.string().optional(),
-  unit: z.string().trim().min(1).default('pcs'),
+  unit: z
+    .string()
+    .trim()
+    .refine((v) => !/\d/.test(v), 'Unit cannot contain numbers (pick pcs, pack, box, etc.)')
+    .pipe(z.enum(PRODUCT_UNITS, { message: 'Select a valid unit' })),
   purchase_price: z.coerce.number().min(0, 'Purchase price cannot be negative'),
   selling_price: z.coerce.number().min(0, 'Selling price cannot be negative'),
   opening_stock: z.coerce.number().min(0).default(0),
+  current_stock: z.preprocess((v) => (v === '' || v == null ? undefined : v), z.coerce.number().finite('Enter a valid stock quantity').optional()),
+  stock_reason: z.string().trim().optional(),
   min_stock: z.coerce.number().min(0).default(0),
 })
 
@@ -36,8 +43,10 @@ export async function deleteCategory(_: CategoryState, fd: FormData): Promise<Ca
   const id = String(fd.get('id') || '')
   if (!id) return { error: 'Invalid category' }
   const supabase = await createClient()
+  const { data: linked } = await supabase.from('products').select('id').eq('category_id', id).limit(1).maybeSingle()
+  if (linked) return { error: 'Cannot delete category: it contains products.' }
   const { error } = await supabase.from('categories').delete().eq('id', id)
-  if (error) return { error: error.message }
+  if (error) return { error: error.code === '23503' ? 'Cannot delete category: it contains products.' : error.message }
   revalidatePath('/stock')
   revalidatePath('/stock/new')
 }
@@ -47,23 +56,48 @@ export async function saveProduct(_: ProductState, fd: FormData): Promise<Produc
   const p = schema.safeParse(Object.fromEntries(fd))
   if (!p.success) return { error: p.error.issues[0].message }
   const supabase = await createClient()
-  const { category_id, opening_stock, ...rest } = p.data
+  const { category_id, opening_stock, current_stock, stock_reason, ...rest } = p.data
   const catId = category_id || null
-  // opening stock is only set on create; afterwards stock changes go through the ledger
-  const { error } = id
-    ? await supabase.from('products').update({ ...rest, category_id: catId, updated_at: new Date().toISOString() }).eq('id', id)
-    : await supabase.from('products').insert({ ...rest, opening_stock, category_id: catId })
-  if (error) return { error: error.code === '23505' ? 'That SKU already exists.' : error.message }
+
+  if (id) {
+    const [{ data: existing, error: fetchErr }, { data: prof }] = await Promise.all([
+      supabase.from('products').select('current_stock').eq('id', id).maybeSingle(),
+      supabase.from('profiles').select('allow_negative_stock').maybeSingle(),
+    ])
+    if (fetchErr || !existing) return { error: fetchErr?.message ?? 'Product not found' }
+    if (typeof current_stock === 'number' && current_stock < 0 && !prof?.allow_negative_stock) {
+      return { error: 'Stock cannot be negative (enable negative inventory in Profile settings if needed).' }
+    }
+
+    const { error } = await supabase
+      .from('products')
+      .update({ ...rest, category_id: catId, updated_at: new Date().toISOString() })
+      .eq('id', id)
+    if (error) return { error: error.code === '23505' ? 'That SKU already exists.' : error.message }
+
+    if (typeof current_stock === 'number') {
+      const delta = Number((current_stock - Number(existing.current_stock)).toFixed(3))
+      if (delta !== 0) {
+        const { error: adjErr } = await supabase.rpc('adjust_stock', {
+          p_product: id,
+          p_type: 'adjustment',
+          p_qty: delta,
+          p_reason: stock_reason || 'Updated from Edit Product',
+        } as any)
+        if (adjErr) return { error: adjErr.message }
+      }
+    }
+    revalidatePath(`/stock/${id}`)
+    revalidatePath('/dashboard')
+    revalidatePath('/history')
+  } else {
+    // opening stock is only set on create; afterwards stock changes go through the ledger
+    const { error } = await supabase.from('products').insert({ ...rest, opening_stock, category_id: catId })
+    if (error) return { error: error.code === '23505' ? 'That SKU already exists.' : error.message }
+  }
+
   revalidatePath('/stock')
   redirect('/stock')
-}
-
-export async function deleteProduct(_: ProductState, fd: FormData): Promise<ProductState> {
-  const supabase = await createClient()
-  // soft delete keeps history intact
-  const { error } = await supabase.from('products').update({ deleted_at: new Date().toISOString() }).eq('id', fd.get('id') as string)
-  if (error) return { error: error.message }
-  revalidatePath('/stock')
 }
 
 export async function adjustStock(_: { error?: string; message?: string } | undefined, fd: FormData) {

@@ -8,5 +8,5 @@ export default function AdjustForm({ id }: { id: string }) {
     <div><label className="label">Quantity</label><input name="qty" type="number" step="any" className="input w-32" /></div>
     <div className="grow"><label className="label">Reason</label><input name="reason" className="input" placeholder="e.g. Damaged during QC" /></div>
     <button className="btn" disabled={pending}>Apply</button>
-    {s?.error && <span className="text-sm text-red-600">{s.error}</span>}{s?.message && <span className="text-sm text-green-700">{s.message}</span>}</form>)
+    {s?.error && <span className="text-sm text-red-600 dark:text-red-400">{s.error}</span>}{s?.message && <span className="text-sm text-green-700 dark:text-green-400">{s.message}</span>}</form>)
 }

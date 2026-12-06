@@ -21,7 +21,7 @@ export async function PartyList({ kind, sp }: { kind: PartyKind; sp: { q?: strin
   return (<div className="space-y-6"><h1 className="text-2xl font-bold">{c.label}s</h1>
     <form className="card flex gap-3 p-4"><input name="q" defaultValue={sp.q} placeholder={`Search ${c.label.toLowerCase()}s…`} className="input max-w-sm" /><button className="btn-outline">Search</button>
       <Link href={`${c.base}/new`} className="btn ml-auto"><Plus size={16} />Add {c.label}</Link></form>
-    <div className="card overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500"><tr><Th>Name</Th><Th>Mobile</Th><Th>Email</Th><Th right>Outstanding</Th><Th>Actions</Th></tr></thead>
+    <div className="card overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr><Th>Name</Th><Th>Mobile</Th><Th>Email</Th><Th right>Outstanding</Th><Th>Actions</Th></tr></thead>
       <tbody>{data?.map((p) => <tr key={p.id} className="border-t"><td className="px-4 py-3 font-medium">{p.name}</td><td className="px-4 py-3">{p.mobile ?? '—'}</td><td className="px-4 py-3">{p.email ?? '—'}</td>
         <td className="px-4 py-3 text-right">{money(out[p.id] ?? 0)}</td>
         <td className="flex gap-3 px-4 py-3"><Link href={`${c.base}/${p.id}`} aria-label="View"><Eye size={16} /></Link><Link href={`${c.base}/${p.id}/edit`} aria-label="Edit"><Pencil size={16} /></Link>
@@ -35,9 +35,9 @@ export async function PartyDetail({ kind, id }: { kind: PartyKind; id: string })
   const { data: docs } = await supabase.from(c.docTable).select('*').eq(c.fk, id).order(c.dateCol, { ascending: false })
   const rows: any[] = docs ?? [], out = rows.filter((r) => r.status === 'completed').reduce((s, r) => s + r.total - r.paid_amount, 0)
   return (<div className="space-y-6"><div className="flex items-center justify-between"><div><Link href={c.base} className="text-sm text-brand">← Back</Link><h1 className="text-2xl font-bold">{p.name}</h1>
-    <p className="text-sm text-slate-500">{[p.mobile, p.email, p.address].filter(Boolean).join(' · ')}</p></div>
-    <div className="card px-5 py-3 text-right"><div className="text-xs text-slate-500">Outstanding</div><div className="text-2xl font-bold">{money(out)}</div></div></div>
-    <div className="card overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500"><tr><Th>{kind === 'customers' ? 'Invoice' : 'Purchase'} #</Th><Th>Date</Th><Th right>Total</Th><Th right>Paid</Th><Th right>Outstanding</Th><Th>Status</Th></tr></thead>
+    <p className="text-sm text-slate-500 dark:text-slate-400">{[p.mobile, p.email, p.address].filter(Boolean).join(' · ')}</p></div>
+    <div className="card px-5 py-3 text-right"><div className="text-xs text-slate-500 dark:text-slate-400">Outstanding</div><div className="text-2xl font-bold">{money(out)}</div></div></div>
+    <div className="card overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr><Th>{kind === 'customers' ? 'Invoice' : 'Purchase'} #</Th><Th>Date</Th><Th right>Total</Th><Th right>Paid</Th><Th right>Outstanding</Th><Th>Status</Th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.id} className="border-t"><td className="px-4 py-3 font-mono"><Link className="text-brand" href={`${c.docBase}/${r.id}`}>{r[c.ref]}</Link></td><td className="px-4 py-3">{fmtDate(r[c.dateCol])}</td>
         <td className="px-4 py-3 text-right">{money(r.total)}</td><td className="px-4 py-3 text-right">{money(r.paid_amount)}</td><td className="px-4 py-3 text-right">{money(r.status === 'cancelled' ? 0 : r.total - r.paid_amount)}</td>
         <td className="px-4 py-3"><StatusBadge s={r.status === 'cancelled' ? 'cancelled' : r.payment_status} /></td></tr>)}{!rows.length && <Empty cols={6} text="No history yet" />}</tbody></table></div></div>)

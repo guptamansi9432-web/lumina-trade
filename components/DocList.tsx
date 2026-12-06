@@ -30,11 +30,11 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
         <button className="btn-outline">Filter</button>
         <Link href={`${c.base}/new`} className="btn ml-auto"><Plus size={16} />{c.newLabel}</Link>
       </form>
-      <div className="card overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead className="bg-slate-50 text-left text-slate-500"><tr>
+      <div className="card overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>
         <Th>{c.noun} #</Th><Th>{c.partyLabel}</Th><Th right>Items</Th><Th right>Total</Th><Th right>Paid</Th><Th right>Outstanding</Th><Th>Status</Th><Th>Date</Th><Th>Actions</Th></tr></thead>
         <tbody>{rows.map((r) => {
           const cancelled = r.status === 'cancelled', out = cancelled ? 0 : r.total - r.paid_amount
-          return (<tr key={r.id} className={`border-t ${cancelled ? 'text-slate-400' : ''}`}>
+          return (<tr key={r.id} className={`border-t ${cancelled ? 'text-slate-400 dark:text-slate-500' : ''}`}>
             <td className="px-4 py-3 font-mono"><Link href={`${c.base}/${r.id}`} className="text-brand">{r[c.ref]}</Link></td>
             <td className="px-4 py-3">{r[c.partyTable]?.name ?? (kind === 'sale' ? 'Walk-in' : '—')}</td>
             <td className="px-4 py-3 text-right">{num(r[c.itemsTable].reduce((s: number, i: any) => s + Number(i.quantity), 0))}</td>

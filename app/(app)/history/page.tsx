@@ -21,10 +21,10 @@ export default async function History({ searchParams }: { searchParams: Promise<
       <div><label className="label">From Date</label><input type="date" name="from" defaultValue={sp.from} className="input" /></div>
       <div><label className="label">To Date</label><input type="date" name="to" defaultValue={sp.to} className="input" /></div>
       <div className="flex items-end"><button className="btn w-full">Apply</button></div></form>
-    <div className="card overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead className="bg-slate-50 text-left text-slate-500"><tr><Th>Transaction ID</Th><Th>Type</Th><Th>Product</Th><Th right>Qty</Th><Th right>Amount</Th><Th>Date & Time</Th><Th>Description</Th></tr></thead>
+    <div className="card overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr><Th>Transaction ID</Th><Th>Type</Th><Th>Product</Th><Th right>Qty</Th><Th right>Amount</Th><Th>Date & Time</Th><Th>Description</Th></tr></thead>
       <tbody>{data?.map((t) => <tr key={t.id} className="border-t"><td className="px-4 py-3 font-mono"><Link className="text-brand" href={`/history/${t.id}`}>{t.txn_no}</Link></td>
         <td className="px-4 py-3"><TypeBadge t={t.type} /></td><td className="px-4 py-3">{t.product_name ?? '—'}</td>
         <td className="px-4 py-3 text-right">{t.quantity == null ? '—' : `${t.quantity > 0 ? '+' : ''}${num(t.quantity)}`}</td><td className="px-4 py-3 text-right">{money(t.amount)}</td>
-        <td className="px-4 py-3">{fmtDate(t.created_at)}</td><td className="px-4 py-3 text-slate-600">{t.description}</td></tr>)}{!data?.length && <Empty cols={7} />}</tbody></table>
+        <td className="px-4 py-3">{fmtDate(t.created_at)}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{t.description}</td></tr>)}{!data?.length && <Empty cols={7} />}</tbody></table>
       <Pager page={pg} total={count ?? 0} size={PAGE} params={sp} /></div></div>)
 }
