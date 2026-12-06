@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
 import { money, moneyPlain, num, fmtDate } from '@/lib/utils'
@@ -32,6 +33,7 @@ export default async function DocDetail({ kind, id }: { kind: Kind; id: string }
         <div className="flex gap-2">
           <ExportButtons print pdfOnly title={`${c.noun} ${d[c.ref]}`} head={head} rows={rows} totals={totals}
             meta={[prof?.business_name ?? '', `${c.partyLabel}: ${party?.name ?? 'Walk-in'}`, `Date: ${fmtDate(d[c.dateCol])}`, `Status: ${cancelled ? 'cancelled' : d.payment_status}`]} file={d[c.ref]} />
+          {!cancelled && <Link href={`${c.base}/${id}/edit`} className="btn-outline"><Pencil size={16} />Edit</Link>}
           {!cancelled && <ActionButton action={cancelDoc} fields={{ kind, id }} confirm="Cancel this record? Stock will be reversed." className="btn-outline text-red-700 dark:text-red-400">Cancel {c.noun.toLowerCase()}</ActionButton>}
         </div>
       </div>

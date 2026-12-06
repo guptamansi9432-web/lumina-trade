@@ -1,39 +1,87 @@
 'use client'
-import { useActionState, useEffect, useState } from 'react'
+import { useActionState, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { Plus, Trash2 } from 'lucide-react'
 import { money } from '@/lib/utils'
-import type { Kind } from '@/lib/docs'
+import { DOC, type Kind } from '@/lib/docs'
 
 type Product = { id: string; name: string; sku: string; unit: string; selling_price: number; purchase_price: number; current_stock: number }
 type Row = { k: number; product_id: string; qty: string; price: string }
 type Act = (s: any, f: FormData) => Promise<{ error?: string } | undefined>
-let seq = 1
+export type DocInitial = {
+  id: string
+  party_id: string | null
+  items: { product_id: string; quantity: number; unit_price: number }[]
+  discount: number
+  charges?: number
+  tax: number
+  subtotal: number
+  total: number
+  paid_amount: number
+  payment_method: string
+  payment_status: string
+  notes: string | null
+}
+let seq = 100
 
-export default function DocForm({ kind, parties, products, taxEnabled, taxRate, canEditPrice, action }:
-  { kind: Kind; parties: { id: string; name: string }[]; products: Product[]; taxEnabled: boolean; taxRate: number; canEditPrice: boolean; action: Act }) {
-  const sale = kind === 'sale'
+export default function DocForm({ kind, parties, products, taxEnabled, taxRate, canEditPrice, initial, action }:
+  { kind: Kind; parties: { id: string; name: string }[]; products: Product[]; taxEnabled: boolean; taxRate: number; canEditPrice: boolean; initial?: DocInitial; action: Act }) {
+  const sale = kind === 'sale', c = DOC[kind]
   const [state, formAction, pending] = useActionState(action, undefined)
   const [key, setKey] = useState('')
   useEffect(() => setKey(crypto.randomUUID()), [])
-  const [party, setParty] = useState(''), [np, setNp] = useState<{ name: string; mobile: string } | null>(null)
-  const [rows, setRows] = useState<Row[]>([{ k: 0, product_id: '', qty: '1', price: '' }])
-  const [discount, setDiscount] = useState('0'), [charges, setCharges] = useState('0')
-  const [method, setMethod] = useState('cash'), [status, setStatus] = useState('paid'), [partial, setPartial] = useState('')
-  const [notes, setNotes] = useState('')
+
+  const initStatus = initial
+    ? (initial.paid_amount <= 0 ? 'unpaid' : initial.paid_amount < initial.total ? 'partial' : 'paid')
+    : 'paid'
+
+  const [party, setParty] = useState(initial?.party_id ?? '')
+  const [np, setNp] = useState<{ name: string; mobile: string } | null>(null)
+  const [rows, setRows] = useState<Row[]>(
+    initial?.items.length
+      ? initial.items.map((it, idx) => ({ k: idx + 1, product_id: it.product_id, qty: String(it.quantity), price: String(it.unit_price) }))
+      : [{ k: 0, product_id: '', qty: '1', price: '' }]
+  )
+  const [discount, setDiscount] = useState(initial ? String(initial.discount) : '0')
+  const [charges, setCharges] = useState(initial?.charges != null ? String(initial.charges) : '0')
+  const [method, setMethod] = useState(initial?.payment_method ?? 'cash')
+  const [status, setStatus] = useState(initStatus)
+  const [partial, setPartial] = useState(initial && initStatus === 'partial' ? String(initial.paid_amount) : '')
+  const [notes, setNotes] = useState(initial?.notes ?? '')
+
+  const origQtyByProduct = useMemo(() => {
+    const m = new Map<string, number>()
+    if (sale && initial) {
+      initial.items.forEach((it) => m.set(it.product_id, (m.get(it.product_id) ?? 0) + Number(it.quantity)))
+    }
+    return m
+  }, [sale, initial])
+
   const byId = (id: string) => products.find((p) => p.id === id)
   const setRow = (k: number, patch: Partial<Row>) => setRows((r) => r.map((x) => (x.k === k ? { ...x, ...patch } : x)))
   const pick = (k: number, id: string) => { const p = byId(id); setRow(k, { product_id: id, price: p ? String(sale ? p.selling_price : p.purchase_price) : '' }) }
   const subtotal = rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.price) || 0), 0)
   const disc = Math.min(Number(discount) || 0, subtotal)
-  const tax = taxEnabled ? Math.round((subtotal - disc) * taxRate) / 100 : 0
+  const tax = taxEnabled
+    ? Math.round((subtotal - disc) * taxRate) / 100
+    : (initial && subtotal === Number(initial.subtotal) && disc === Number(initial.discount) ? Number(initial.tax) : 0)
   const total = subtotal - disc + tax + (sale ? 0 : Number(charges) || 0)
   const paid = status === 'paid' ? total : status === 'unpaid' ? 0 : Number(partial) || 0
   const payload = JSON.stringify({
+    ...(initial ? { id: initial.id } : {}),
     party_id: party || null, new_party: np?.name ? np : null,
     items: rows.map((r) => ({ product_id: r.product_id, quantity: Number(r.qty), unit_price: Number(r.price) })),
     discount: disc, charges: sale ? 0 : Number(charges) || 0, tax, method, paid, key, notes,
   })
-  const over = (r: Row) => sale && byId(r.product_id) && Number(r.qty) > byId(r.product_id)!.current_stock
+  const over = (r: Row) => {
+    if (!sale || !r.product_id) return false
+    const prod = byId(r.product_id)
+    if (!prod) return false
+    const totalRequested = rows
+      .filter((x) => x.product_id === r.product_id)
+      .reduce((s, x) => s + (Number(x.qty) || 0), 0)
+    return totalRequested > Number(prod.current_stock) + (origQtyByProduct.get(r.product_id) ?? 0)
+  }
   return (
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
@@ -72,13 +120,18 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
           <div className="flex justify-between"><span>Subtotal</span><b>{money(subtotal)}</b></div>
           <div className="flex items-center justify-between"><span>Discount</span><input type="number" min="0" step="0.01" className="input w-32 text-right" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
           {!sale && <div className="flex items-center justify-between"><span>Additional charges</span><input type="number" min="0" step="0.01" className="input w-32 text-right" value={charges} onChange={(e) => setCharges(e.target.value)} /></div>}
-          {taxEnabled && <div className="flex justify-between"><span>Tax ({taxRate}%)</span><b>{money(tax)}</b></div>}
+          {(taxEnabled || tax > 0) && <div className="flex justify-between"><span>Tax{taxEnabled ? ` (${taxRate}%)` : ''}</span><b>{money(tax)}</b></div>}
           <div className="flex justify-between border-t pt-2 text-lg"><span>Grand total</span><b>{money(total)}</b></div>
           <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Outstanding</span><span>{money(Math.max(total - paid, 0))}</span></div>
         </div>
       </div>
       {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
-      <button className="btn" disabled={pending || !key}>{pending ? 'Saving…' : sale ? 'Save Sale' : 'Save Purchase'}</button>
+      <div className="flex gap-2">
+        <button className="btn" disabled={pending || (!initial && !key)}>
+          {pending ? 'Saving…' : initial ? (sale ? 'Update Sale' : 'Update Purchase') : (sale ? 'Save Sale' : 'Save Purchase')}
+        </button>
+        <Link href={initial ? `${c.base}/${initial.id}` : c.base} className="btn-outline">Cancel</Link>
+      </div>
     </form>
   )
 }

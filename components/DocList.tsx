@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Plus, FileText, XCircle } from 'lucide-react'
+import { Plus, FileText, Pencil, XCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
 import { money, num, fmtDate, PAGE, clean } from '@/lib/utils'
@@ -43,6 +43,7 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
             <td className="px-4 py-3"><StatusBadge s={cancelled ? 'cancelled' : r.payment_status} /></td>
             <td className="px-4 py-3">{fmtDate(r[c.dateCol])}</td>
             <td className="flex gap-3 px-4 py-3"><Link href={`${c.base}/${r.id}`} aria-label="View"><FileText size={16} /></Link>
+              {!cancelled && <Link href={`${c.base}/${r.id}/edit`} aria-label="Edit" title="Edit"><Pencil size={16} /></Link>}
               {!cancelled && <ActionButton action={cancelDoc} fields={{ kind, id: r.id }} confirm={`Cancel ${r[c.ref]}? Stock will be reversed.`} label="Cancel"><XCircle size={16} /></ActionButton>}</td></tr>)})}
           {!rows.length && <Empty cols={9} />}</tbody></table>
         <Pager page={pg} total={count ?? 0} size={PAGE} params={{ q: sp.q, status: sp.status }} /></div>
