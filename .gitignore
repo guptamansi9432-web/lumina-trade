@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.next-build/
+out/
+build/
+coverage/
+.env*
+!.env.example
+*.tsbuildinfo
