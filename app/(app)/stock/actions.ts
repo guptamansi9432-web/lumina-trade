@@ -4,14 +4,14 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { PRODUCT_UNITS } from '@/lib/units'
-import { safeReturn } from '@/lib/utils'
+import { generateSku, safeReturn, uniqueSku } from '@/lib/utils'
 
 export type ProductState = { error?: string } | undefined
 export type CategoryState = { error?: string; message?: string } | undefined
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Product name is required'),
-  sku: z.string().trim().min(1, 'SKU is required'),
+  sku: z.string().trim().optional().default(''),
   category_id: z.string().uuid('Select a valid category').or(z.literal('')).optional(),
   description: z.string().optional(),
   unit: z
@@ -57,7 +57,15 @@ export async function saveProduct(_: ProductState, fd: FormData): Promise<Produc
   const p = schema.safeParse(Object.fromEntries(fd))
   if (!p.success) return { error: p.error.issues[0].message }
   const supabase = await createClient()
-  const { category_id, opening_stock, current_stock, stock_reason, ...rest } = p.data
+  const { category_id, opening_stock, current_stock, stock_reason, sku: rawSku, ...rest } = p.data
+  let sku = rawSku.trim()
+  if (!sku) {
+    let q = supabase.from('products').select('sku').is('deleted_at', null)
+    if (id) q = q.neq('id', id)
+    const { data: skus } = await q
+    sku = uniqueSku(generateSku(rest.name), (skus ?? []).map((s) => s.sku))
+    if (!sku) return { error: 'SKU is required' }
+  }
   const catId = category_id || null
 
   if (id) {
@@ -72,7 +80,7 @@ export async function saveProduct(_: ProductState, fd: FormData): Promise<Produc
 
     const { error } = await supabase
       .from('products')
-      .update({ ...rest, category_id: catId, updated_at: new Date().toISOString() })
+      .update({ ...rest, sku, category_id: catId, updated_at: new Date().toISOString() })
       .eq('id', id)
     if (error) return { error: error.code === '23505' ? 'That SKU already exists.' : error.message }
 
@@ -93,7 +101,7 @@ export async function saveProduct(_: ProductState, fd: FormData): Promise<Produc
     revalidatePath('/history')
   } else {
     // opening stock is only set on create; afterwards stock changes go through the ledger
-    const { error } = await supabase.from('products').insert({ ...rest, opening_stock, category_id: catId })
+    const { error } = await supabase.from('products').insert({ ...rest, sku, opening_stock, category_id: catId })
     if (error) return { error: error.code === '23505' ? 'That SKU already exists.' : error.message }
   }
 

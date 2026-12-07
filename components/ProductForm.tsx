@@ -3,14 +3,17 @@ import { useActionState, useState } from 'react'
 import Link from 'next/link'
 import { saveProduct } from '@/app/(app)/stock/actions'
 import { PRODUCT_UNITS } from '@/lib/units'
-import { safeReturn } from '@/lib/utils'
+import { generateSku, safeReturn, uniqueSku } from '@/lib/utils'
 
 type P = Record<string, any>
 type Category = { id: string; name: string }
 
-export default function ProductForm({ product, categories, returnTo }: { product?: P; categories: Category[]; returnTo?: string }) {
+export default function ProductForm({ product, categories, existingSkus = [], returnTo }: { product?: P; categories: Category[]; existingSkus?: string[]; returnTo?: string }) {
   const backHref = safeReturn(returnTo, '/stock')
   const [state, action, pending] = useActionState(saveProduct, undefined)
+  const [nameVal, setNameVal] = useState(String(product?.name ?? ''))
+  const [skuVal, setSkuVal] = useState(String(product?.sku ?? ''))
+  const [skuManual, setSkuManual] = useState(Boolean(product))
   const currentUnit = product?.unit ?? 'pcs'
   const hasCustomLegacyUnit = Boolean(currentUnit && !(PRODUCT_UNITS as readonly string[]).includes(currentUnit))
   const [unit, setUnit] = useState(currentUnit)
@@ -27,7 +30,45 @@ export default function ProductForm({ product, categories, returnTo }: { product
       {product && <input type="hidden" name="id" value={product.id} />}
       <input type="hidden" name="returnTo" value={backHref} />
       <div className="grid gap-4 sm:grid-cols-2">
-        {f('name', 'Product Name')}{f('sku', 'SKU / Product Code')}
+        <div>
+          <label className="label">Product Name</label>
+          <input
+            name="name"
+            value={nameVal}
+            onChange={(e) => {
+              const v = e.target.value
+              setNameVal(v)
+              if (!skuManual) setSkuVal(uniqueSku(generateSku(v), existingSkus))
+            }}
+            className="input"
+          />
+        </div>
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="label mb-0">SKU / Product Code</label>
+            <button
+              type="button"
+              onClick={() => {
+                setSkuManual(false)
+                setSkuVal(uniqueSku(generateSku(nameVal), existingSkus))
+              }}
+              className="text-xs text-brand hover:underline"
+            >
+              Auto
+            </button>
+          </div>
+          <input
+            name="sku"
+            value={skuVal}
+            placeholder="Auto-generated from product name"
+            onChange={(e) => {
+              const v = e.target.value
+              setSkuVal(v)
+              setSkuManual(v.trim().length > 0)
+            }}
+            className="input"
+          />
+        </div>
         <div>
           <div className="mb-1 flex items-center justify-between">
             <label className="label mb-0">Category</label>

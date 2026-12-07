@@ -30,3 +30,31 @@ export const normPhone = (v?: string | null) => {
   if (d.length >= 7) return d
   return s.toLowerCase()
 }
+export const generateSku = (name: string) => {
+  const cleaned = name
+    .replace(/\/-/g, ' ')
+    .replace(/[^a-zA-Z0-9.\s]+/g, ' ')
+    .trim()
+  if (!cleaned) return ''
+  const rawTokens = cleaned.split(/\s+/).filter(Boolean).map((t) => t.replace(/^\.+|\.+$/g, '')).filter(Boolean)
+  const words = rawTokens.filter((t) => /^[a-zA-Z]+$/.test(t))
+  const nums = rawTokens.filter((t) => /\d/.test(t)).map((t) => t.toUpperCase())
+  const prefix =
+    words.length >= 2
+      ? words.slice(0, 5).map((w) => w[0].toUpperCase()).join('')
+      : words.length === 1
+        ? words[0].slice(0, 3).toUpperCase()
+        : ''
+  const parts = [prefix, ...nums].filter(Boolean)
+  if (parts.length) return parts.join('-')
+  return rawTokens.slice(0, 4).join('-').toUpperCase()
+}
+export const uniqueSku = (base: string, existing: Iterable<string>) => {
+  const cleanBase = base.trim()
+  if (!cleanBase) return ''
+  const taken = new Set(Array.from(existing, (s) => s.trim().toLowerCase()).filter(Boolean))
+  if (!taken.has(cleanBase.toLowerCase())) return cleanBase
+  let i = 2
+  while (taken.has(`${cleanBase}-${i}`.toLowerCase())) i += 1
+  return `${cleanBase}-${i}`
+}
