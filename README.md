@@ -1,4 +1,4 @@
-# LuminaTrade — Next.js + Supabase
+# Apna Mart — Next.js + Supabase
 
 ## Run it
 1. Install Node.js 20 or newer.

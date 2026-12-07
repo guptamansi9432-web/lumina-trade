@@ -30,26 +30,26 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ['Stock Out', num(st.stock_out)], ['Total Revenue', money(st.revenue)], ['Net Profit (month)', money(profit)], ['Total Purchases', money(st.purchases)], ['Total Expenses', money(st.expenses)],
   ]
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <h1 className="text-2xl font-bold">Dashboard</h1>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map(([k, v]) => <div key={k} className="card p-5"><div className="text-sm text-slate-500 dark:text-slate-400">{k}</div><div className="mt-3 text-3xl font-bold">{v}</div></div>)}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {cards.map(([k, v]) => <div key={k} className="card p-4 sm:p-5"><div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">{k}</div><div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-bold">{v}</div></div>)}
       </div>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="card p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Sales Overview</h2>
-            <div className="flex gap-1 rounded-lg border p-1 text-sm">
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="card p-4 sm:p-5 lg:col-span-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Sales Overview</h2>
+            <div className="flex flex-wrap gap-1 rounded-lg border p-1 text-xs sm:text-sm">
               {(Object.keys(UNITS) as Period[]).map((p) => (
-                <Link key={p} href={`?period=${p}`} className={`rounded px-3 py-1 capitalize ${p === period ? 'bg-[#4c0bb0] text-white' : 'text-slate-600 dark:text-slate-300'}`}>{p}</Link>))}
+                <Link key={p} href={`?period=${p}`} className={`rounded px-2.5 py-1 capitalize sm:px-3 ${p === period ? 'bg-[#4c0bb0] text-white' : 'text-slate-600 dark:text-slate-300'}`}>{p}</Link>))}
             </div></div>
-          <div className="flex h-56 items-end gap-3 border-b">
+          <div className="flex h-48 sm:h-56 items-end gap-1.5 sm:gap-3 border-b">
             {rows.map((r) => (
               <div key={r.bucket} className="flex flex-1 flex-col items-center justify-end" title={money(r.total)}>
                 <div className="w-full rounded-t bg-brand" style={{ height: `${(Number(r.total) / max) * 100}%`, minHeight: 2 }} />
               </div>))}
           </div>
-          <div className="mt-2 flex gap-3 text-xs text-slate-500 dark:text-slate-400">
-            {rows.map((r) => <div key={r.bucket} className="flex-1 text-center">
+          <div className="mt-2 flex gap-1.5 sm:gap-3 text-[10px] sm:text-xs text-slate-500 dark:text-slate-400">
+            {rows.map((r) => <div key={r.bucket} className="flex-1 truncate text-center">
               {new Date(r.bucket).toLocaleDateString('en-US', unit === 'year' ? { year: 'numeric' } : unit === 'month' ? { month: 'short' } : { month: 'short', day: 'numeric' })}</div>)}
           </div>
         </div>
@@ -70,9 +70,28 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
       <div className="flex justify-end"><Link href="/reports/net-profit" className="btn-outline">Net Profit Report</Link></div>
       <div className="card overflow-hidden">
-        <div className="flex items-center justify-between p-5"><h2 className="text-lg font-bold">Recent Transactions</h2>
+        <div className="flex items-center justify-between p-4 sm:p-5"><h2 className="text-lg font-bold">Recent Transactions</h2>
           <Link href="/history" className="btn-outline">Full History</Link></div>
-        <table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>
+        <div className="divide-y border-t md:hidden">
+          {recent?.map((t) => (
+            <div key={t.id} className="space-y-1 p-4 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs text-brand">{t.txn_no}</span>
+                <span className="capitalize text-xs text-slate-500 dark:text-slate-400">{t.type.replace('_', ' ')}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-medium">{t.product_name ?? '—'}</span>
+                <span className="font-semibold">{money(t.amount)}</span>
+              </div>
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>{t.quantity != null ? `Qty: ${num(Math.abs(t.quantity))}` : '—'}</span>
+                <span>{fmtDate(t.created_at)}</span>
+              </div>
+            </div>
+          ))}
+          {!recent?.length && <div className="px-4 py-8 text-center text-sm text-slate-400 dark:text-slate-500">No transactions yet</div>}
+        </div>
+        <div className="hidden overflow-x-auto md:block"><table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>
           {['Transaction ID', 'Type', 'Product', 'Qty', 'Amount', 'Date & Time'].map((h) => <th key={h} className="px-5 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody>{recent?.map((t) => (
             <tr key={t.id} className="border-t"><td className="px-5 py-3 font-mono">{t.txn_no}</td>
@@ -80,7 +99,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <td className="px-5 py-3">{t.quantity != null ? num(Math.abs(t.quantity)) : '—'}</td>
               <td className="px-5 py-3">{money(t.amount)}</td><td className="px-5 py-3">{fmtDate(t.created_at)}</td></tr>))}
             {!recent?.length && <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-400 dark:text-slate-500">No transactions yet</td></tr>}
-          </tbody></table>
+          </tbody></table></div>
       </div>
     </div>
   )

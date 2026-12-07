@@ -96,17 +96,43 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
             <input className="input" placeholder="Mobile" value={np.mobile} onChange={(e) => setNp({ ...np, mobile: e.target.value })} /></div>}</div>
         <div><label className="label">Notes</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       </div>
-      <div className="card overflow-x-auto p-5">
-        <table className="w-full min-w-[640px] text-sm"><thead className="text-left text-slate-500 dark:text-slate-400"><tr><th className="pb-2">Product</th><th className="w-28 pb-2">Qty</th><th className="w-36 pb-2">{sale ? 'Selling' : 'Purchase'} price</th><th className="w-32 pb-2 text-right">Total</th><th className="w-10" /></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.k}><td className="py-1 pr-2"><select className="input" value={r.product_id} onChange={(e) => pick(r.k, e.target.value)}>
-              <option value="">Select product…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}){sale ? ` — ${p.current_stock} ${p.unit}` : ''}</option>)}</select>
-              {over(r) && <div className="text-xs text-red-600 dark:text-red-400">Exceeds available stock</div>}</td>
-              <td className="py-1 pr-2"><input type="number" min="0" step="any" className="input" value={r.qty} onChange={(e) => setRow(r.k, { qty: e.target.value })} /></td>
-              <td className="py-1 pr-2"><input type="number" min="0" step="0.01" className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" disabled={sale && !canEditPrice} value={r.price} onChange={(e) => setRow(r.k, { price: e.target.value })} /></td>
-              <td className="py-1 text-right">{money((Number(r.qty) || 0) * (Number(r.price) || 0))}</td>
-              <td className="py-1 text-right">{rows.length > 1 && <button type="button" aria-label="Remove" onClick={() => setRows(rows.filter((x) => x.k !== r.k))}><Trash2 size={16} /></button>}</td></tr>))}</tbody></table>
-        <button type="button" className="btn-outline mt-3" onClick={() => setRows([...rows, { k: seq++, product_id: '', qty: '1', price: '' }])}><Plus size={16} />Add item</button>
+      <div className="card space-y-3 p-4 sm:p-5">
+        <div className="hidden grid-cols-12 gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 md:grid">
+          <div className="col-span-5">Product</div>
+          <div className="col-span-2">Qty</div>
+          <div className="col-span-2">{sale ? 'Selling' : 'Purchase'} price</div>
+          <div className="col-span-2 text-right">Total</div>
+          <div className="col-span-1" />
+        </div>
+        <div className="space-y-3 md:space-y-2">
+          {rows.map((r) => (
+            <div key={r.k} className="grid grid-cols-2 gap-2 rounded-lg border p-3 md:grid-cols-12 md:items-start md:border-0 md:p-0">
+              <div className="col-span-2 md:col-span-5">
+                <label className="label md:hidden">Product</label>
+                <select className="input" value={r.product_id} onChange={(e) => pick(r.k, e.target.value)}>
+                  <option value="">Select product…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}){sale ? ` — ${p.current_stock} ${p.unit}` : ''}</option>)}</select>
+                {over(r) && <div className="mt-1 text-xs text-red-600 dark:text-red-400">Exceeds available stock</div>}
+              </div>
+              <div className="col-span-1 md:col-span-2">
+                <label className="label md:hidden">Qty</label>
+                <input type="number" min="0" step="any" className="input" value={r.qty} onChange={(e) => setRow(r.k, { qty: e.target.value })} />
+              </div>
+              <div className="col-span-1 md:col-span-2">
+                <label className="label md:hidden">{sale ? 'Selling' : 'Purchase'} price</label>
+                <input type="number" min="0" step="0.01" className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" disabled={sale && !canEditPrice} value={r.price} onChange={(e) => setRow(r.k, { price: e.target.value })} />
+              </div>
+              <div className="col-span-2 flex items-center justify-between pt-1 text-sm md:col-span-2 md:justify-end md:pt-2">
+                <span className="text-slate-500 dark:text-slate-400 md:hidden">Line total</span>
+                <span className="font-medium">{money((Number(r.qty) || 0) * (Number(r.price) || 0))}</span>
+                {rows.length > 1 && <button type="button" aria-label="Remove" className="p-1.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 md:hidden" onClick={() => setRows(rows.filter((x) => x.k !== r.k))}><Trash2 size={16} /></button>}
+              </div>
+              <div className="hidden justify-end pt-2 md:col-span-1 md:flex">
+                {rows.length > 1 && <button type="button" aria-label="Remove" className="text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400" onClick={() => setRows(rows.filter((x) => x.k !== r.k))}><Trash2 size={16} /></button>}
+              </div>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="btn-outline w-full sm:w-auto" onClick={() => setRows([...rows, { k: seq++, product_id: '', qty: '1', price: '' }])}><Plus size={16} />Add item</button>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="card space-y-4 p-5">

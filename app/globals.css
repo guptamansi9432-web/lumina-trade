@@ -15,6 +15,10 @@
   }
   *, ::before, ::after {
     @apply border-slate-200 dark:border-slate-800;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, a, select, input {
+    touch-action: manipulation;
   }
 }
 
@@ -27,4 +31,4 @@
   .badge { @apply inline-block rounded-full px-2.5 py-0.5 text-xs font-medium; }
 }
 
-body { @apply bg-slate-50 text-brand-ink antialiased transition-colors dark:bg-slate-950 dark:text-slate-100; }
+body { @apply overflow-x-hidden bg-slate-50 text-brand-ink antialiased transition-colors dark:bg-slate-950 dark:text-slate-100; }

@@ -19,7 +19,7 @@ export const TypeBadge = ({ t }: { t: string }) => {
 export function Pager({ page, total, size, params }: { page: number; total: number; size: number; params: Record<string, string | undefined> }) {
   const from = total ? (page - 1) * size + 1 : 0, to = Math.min(page * size, total)
   return (
-    <div className="flex items-center justify-between border-t bg-slate-50 px-4 py-3 text-sm text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-slate-50 px-4 py-3 text-sm text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
       <span>Showing {from}-{to} of {total}</span>
       <div className="flex gap-2">
         {page > 1 && <Link className="btn-outline" href={qs({ ...params, page: String(page - 1) })}>Previous</Link>}

@@ -30,31 +30,63 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
   }))
   const link = (n: number) => `?${new URLSearchParams({ ...(q && { q }), ...(category && { category }), ...(status && { status }), page: String(n) })}`
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Stock Management</h1>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Stock Management</h1>
+        <Link href="/stock/new" className="btn w-full sm:w-auto"><Plus size={16} />Add Product</Link>
+      </div>
       <CategoryManager categories={categoryList} />
       <form className="card flex flex-wrap items-center gap-3 p-4">
-        <input name="q" defaultValue={q} placeholder="Search product name or SKU…" className="input max-w-sm" />
-        <select name="category" defaultValue={category} className="input w-auto"><option value="">All Categories</option>
+        <input name="q" defaultValue={q} placeholder="Search product name or SKU…" className="input w-full sm:max-w-sm" />
+        <select name="category" defaultValue={category} className="input w-full sm:w-auto"><option value="">All Categories</option>
           {categoryList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        <select name="status" defaultValue={status} className="input w-auto"><option value="">All Stock Status</option>
+        <select name="status" defaultValue={status} className="input w-full sm:w-auto"><option value="">All Stock Status</option>
           <option value="in">In Stock</option><option value="low">Low Stock</option><option value="out">Out of Stock</option></select>
-        <button className="btn-outline">Filter</button>
-        <Link href="/stock/new" className="btn ml-auto"><Plus size={16} />Add Product</Link>
+        <button className="btn-outline w-full sm:w-auto">Filter</button>
       </form>
       <div className="card overflow-hidden">
-        <table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>
-          {['Product Name', 'SKU / Code', 'Category', 'Purchase', 'Selling', 'Available', 'Status', 'Actions'].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr></thead>
-          <tbody>{products?.map((p) => { const [label, cls] = badge[p.stock_status as keyof typeof badge]; return (
-            <tr key={p.id} className="border-t"><td className="px-4 py-3 font-medium"><Link href={`/stock/${p.id}`}>{p.name}</Link></td>
-              <td className="px-4 py-3 font-mono text-xs">{p.sku}</td><td className="px-4 py-3">{p.categories?.name ?? '—'}</td>
-              <td className="px-4 py-3">{money(p.purchase_price)}</td><td className="px-4 py-3">{money(p.selling_price)}</td>
-              <td className="px-4 py-3">{num(p.current_stock)} {p.unit}</td>
-              <td className="px-4 py-3"><span className={`badge ${cls}`}>{label}</span></td>
-              <td className="flex gap-3 px-4 py-3"><Link href={`/stock/${p.id}`} aria-label="View"><Eye size={16} /></Link><Link href={`/stock/${p.id}/edit`} aria-label="Edit"><Pencil size={16} /></Link></td></tr>) })}
-            {!products?.length && <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-400 dark:text-slate-500">No products found</td></tr>}
-          </tbody></table>
-        <div className="flex items-center justify-between border-t bg-slate-50 px-4 py-3 text-sm text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+        <div className="divide-y md:hidden">
+          {products?.map((p) => {
+            const [label, cls] = badge[p.stock_status as keyof typeof badge]
+            return (
+              <div key={p.id} className="space-y-2.5 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <Link href={`/stock/${p.id}`} className="font-semibold hover:text-brand">{p.name}</Link>
+                    <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-mono">{p.sku}</span> · {p.categories?.name ?? 'Uncategorized'}
+                    </div>
+                  </div>
+                  <span className={`badge shrink-0 ${cls}`}>{label}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2.5 text-xs dark:bg-slate-800/60">
+                  <div><div className="text-slate-500 dark:text-slate-400">Buy</div><div className="font-semibold">{money(p.purchase_price)}</div></div>
+                  <div><div className="text-slate-500 dark:text-slate-400">Sell</div><div className="font-semibold">{money(p.selling_price)}</div></div>
+                  <div><div className="text-slate-500 dark:text-slate-400">Stock</div><div className="font-semibold">{num(p.current_stock)} {p.unit}</div></div>
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <Link href={`/stock/${p.id}`} className="btn-outline px-2.5 py-1.5 text-xs"><Eye size={14} />View</Link>
+                  <Link href={`/stock/${p.id}/edit`} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>
+                </div>
+              </div>
+            )
+          })}
+          {!products?.length && <div className="px-4 py-10 text-center text-sm text-slate-400 dark:text-slate-500">No products found</div>}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>
+            {['Product Name', 'SKU / Code', 'Category', 'Purchase', 'Selling', 'Available', 'Status', 'Actions'].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr></thead>
+            <tbody>{products?.map((p) => { const [label, cls] = badge[p.stock_status as keyof typeof badge]; return (
+              <tr key={p.id} className="border-t"><td className="px-4 py-3 font-medium"><Link href={`/stock/${p.id}`}>{p.name}</Link></td>
+                <td className="px-4 py-3 font-mono text-xs">{p.sku}</td><td className="px-4 py-3">{p.categories?.name ?? '—'}</td>
+                <td className="px-4 py-3">{money(p.purchase_price)}</td><td className="px-4 py-3">{money(p.selling_price)}</td>
+                <td className="px-4 py-3">{num(p.current_stock)} {p.unit}</td>
+                <td className="px-4 py-3"><span className={`badge ${cls}`}>{label}</span></td>
+                <td className="flex gap-3 px-4 py-3"><Link href={`/stock/${p.id}`} aria-label="View"><Eye size={16} /></Link><Link href={`/stock/${p.id}/edit`} aria-label="Edit"><Pencil size={16} /></Link></td></tr>) })}
+              {!products?.length && <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-400 dark:text-slate-500">No products found</td></tr>}
+            </tbody></table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-slate-50 px-4 py-3 text-sm text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
           <span>{count ?? 0} products</span>
           <div className="flex gap-2">{pg > 1 && <Link className="btn-outline" href={link(pg - 1)}>Previous</Link>}
             {pg * PAGE < (count ?? 0) && <Link className="btn-outline" href={link(pg + 1)}>Next</Link>}</div>
