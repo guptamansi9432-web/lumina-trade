@@ -2,13 +2,13 @@ import Link from 'next/link'
 import { Plus, FileText, Pencil, XCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
-import { money, num, fmtDate, PAGE, clean } from '@/lib/utils'
+import { money, num, fmtDate, PAGE, pageSize, clean } from '@/lib/utils'
 import { StatusBadge, Pager, Th, Empty } from '@/components/ui'
 import ActionButton from '@/components/ActionButton'
 import { cancelDoc } from '@/app/(app)/doc-actions'
 
-export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: string; status?: string; page?: string } }) {
-  const c = DOC[kind], pg = Math.max(Number(sp.page ?? 1), 1), supabase = await createClient()
+export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: string; status?: string; page?: string; size?: string } }) {
+  const c = DOC[kind], pg = Math.max(Number(sp.page ?? 1), 1), size = pageSize(sp.size), supabase = await createClient()
   let query = supabase.from(c.table).select(`*, ${c.partyTable}(name), ${c.itemsTable}(quantity)`, { count: 'exact' }).order(c.dateCol, { ascending: false })
   if (sp.status === 'cancelled') query = query.eq('status', 'cancelled')
   else if (sp.status) query = query.eq('status', 'completed').eq('payment_status', sp.status)
@@ -18,7 +18,7 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
     const ids = (ps ?? []).map((p) => p.id)
     query = query.or(`${c.ref}.ilike.%${s}%${ids.length ? `,${c.partyFk}.in.(${ids.join(',')})` : ''}`)
   }
-  const { data, count } = await query.range((pg - 1) * PAGE, pg * PAGE - 1)
+  const { data, count } = await query.range((pg - 1) * size, pg * size - 1)
   const rows: any[] = data ?? []
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -30,6 +30,7 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
         <input name="q" defaultValue={sp.q} placeholder={`Search ${c.noun.toLowerCase()} # or ${c.partyLabel.toLowerCase()}…`} className="input w-full sm:max-w-sm" />
         <select name="status" defaultValue={sp.status} className="input w-full sm:w-auto"><option value="">All Payment Status</option>
           <option value="paid">Paid</option><option value="partial">Partially Paid</option><option value="unpaid">Unpaid</option><option value="cancelled">Cancelled</option></select>
+        {size !== PAGE && <input type="hidden" name="size" value={String(size)} />}
         <button className="btn-outline w-full sm:w-auto">Filter</button>
       </form>
       <div className="card overflow-hidden">
@@ -80,7 +81,7 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
                   {!cancelled && <ActionButton action={cancelDoc} fields={{ kind, id: r.id }} confirm={`Cancel ${r[c.ref]}? Stock will be reversed.`} label="Cancel"><XCircle size={16} /></ActionButton>}</td></tr>)})}
               {!rows.length && <Empty cols={9} />}</tbody></table>
         </div>
-        <Pager page={pg} total={count ?? 0} size={PAGE} params={{ q: sp.q, status: sp.status }} />
+        <Pager page={pg} total={count ?? 0} size={size} params={{ q: sp.q, status: sp.status, size: size !== PAGE ? String(size) : undefined }} />
       </div>
     </div>
   )

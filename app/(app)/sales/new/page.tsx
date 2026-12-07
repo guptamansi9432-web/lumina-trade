@@ -4,7 +4,7 @@ import { createSale } from '../../doc-actions'
 export default async function Page() {
   const supabase = await createClient()
   const [{ data: parties }, { data: products }, { data: profile }] = await Promise.all([
-    supabase.from('customers').select('id,name').is('deleted_at', null).order('name'),
+    supabase.from('customers').select('id,name,mobile,advance_balance').is('deleted_at', null).order('name'),
     supabase.from('products').select('id,name,sku,unit,selling_price,purchase_price,current_stock').is('deleted_at', null).order('name'),
     supabase.from('profiles').select('role,tax_enabled,tax_rate').single(),
   ])

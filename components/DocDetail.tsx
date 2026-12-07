@@ -25,7 +25,11 @@ export default async function DocDetail({ kind, id }: { kind: Kind; id: string }
   const rows = items.map((i, n) => [n + 1, i.products?.name ?? '', num(i.quantity), moneyPlain(i.unit_price), moneyPlain(i.line_total)])
   const totals: [string, string][] = [['Subtotal', moneyPlain(d.subtotal)], ['Discount', moneyPlain(-d.discount)],
     ...(kind === 'purchase' ? [['Additional charges', moneyPlain(d.additional_charges)] as [string, string]] : []),
-    ['Tax', moneyPlain(d.tax)], ['Total', moneyPlain(d.total)], ['Paid', moneyPlain(d.paid_amount)], ['Outstanding', moneyPlain(cancelled ? 0 : outstanding)]]
+    ['Tax', moneyPlain(d.tax)], ['Total', moneyPlain(d.total)],
+    ...(kind === 'sale' && Number(d.advance_used ?? 0) > 0 ? [['Advance Used', moneyPlain(d.advance_used)] as [string, string]] : []),
+    ['Paid', moneyPlain(d.paid_amount)],
+    ['Outstanding', moneyPlain(cancelled ? 0 : outstanding)],
+    ...(kind === 'sale' && Number(d.advance_added ?? 0) > 0 ? [['Advance Added', moneyPlain(d.advance_added)] as [string, string]] : [])]
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">

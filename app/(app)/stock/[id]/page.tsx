@@ -1,18 +1,19 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { money, num, fmtDate } from '@/lib/utils'
+import { money, num, fmtDate, safeReturn } from '@/lib/utils'
 import AdjustForm from '@/components/AdjustForm'
 import { TypeBadge } from '@/components/ui'
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params, supabase = await createClient()
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ returnTo?: string }> }) {
+  const [{ id }, { returnTo }, supabase] = await Promise.all([params, searchParams, createClient()])
+  const backHref = safeReturn(returnTo, '/stock')
   const [{ data: p }, { data: mv }] = await Promise.all([supabase.from('products').select('*, categories(name)').eq('id', id).maybeSingle(),
     supabase.from('stock_movements').select('*').eq('product_id', id).order('created_at', { ascending: false }).limit(300)])
   if (!p) notFound()
   const m = mv ?? [], sumOf = (t: string[], sign = 1) => m.filter((x) => t.includes(x.movement_type)).reduce((s, x) => s + sign * Number(x.quantity_change), 0)
   const groups: [string, string[]][] = [['Purchase History', ['purchase', 'purchase_return']], ['Sales History', ['sale', 'sale_return']], ['Stock Adjustment History', ['opening', 'stock_in', 'stock_out', 'adjustment']]]
   const cards = [['Total Purchased', sumOf(['purchase', 'purchase_return'])], ['Total Sold', sumOf(['sale', 'sale_return'], -1)], ['Available', Number(p.current_stock)]]
-  return (<div className="space-y-6"><Link href="/stock" className="text-sm text-brand">← Back to Stock</Link>
+  return (<div className="space-y-6"><Link href={backHref} className="text-sm text-brand">← Back to Stock</Link>
     <div><h1 className="text-2xl font-bold">{p.name}</h1><p className="text-sm text-slate-500 dark:text-slate-400"><span className="font-mono">{p.sku}</span> · {(p as any).categories?.name ?? 'Uncategorized'} · Buy {money(p.purchase_price)} · Sell {money(p.selling_price)}</p></div>
     <div className="grid gap-4 sm:grid-cols-3">{cards.map(([k, v]) => <div key={k as string} className="card p-5"><div className="text-sm text-slate-500 dark:text-slate-400">{k}</div><div className="mt-2 text-3xl font-bold">{num(v as number)} <span className="text-base font-normal">{p.unit}</span></div></div>)}</div>
     <AdjustForm id={id} />

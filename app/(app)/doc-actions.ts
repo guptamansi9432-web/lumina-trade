@@ -13,7 +13,9 @@ const baseSchema = z.object({
   new_party: z.object({ name: z.string().trim(), mobile: z.string().optional() }).nullable().optional(),
   items: z.array(z.object({ product_id: z.string().uuid('Select a product for every row'), quantity: z.coerce.number().positive('Quantity must be above 0'), unit_price: z.coerce.number().min(0) })).min(1, 'Add at least one item'),
   discount: z.coerce.number().min(0).default(0), charges: z.coerce.number().min(0).default(0), tax: z.coerce.number().min(0).default(0),
-  method: z.enum(METHODS), paid: z.coerce.number().min(0), key: z.string().optional(), notes: z.string().optional(),
+  method: z.enum(METHODS), paid: z.coerce.number().min(0),
+  advance_used: z.coerce.number().min(0).default(0), advance_added: z.coerce.number().min(0).default(0),
+  key: z.string().optional(), notes: z.string().optional(),
 })
 
 async function resolveParty(supabase: Awaited<ReturnType<typeof createClient>>, kind: Kind, d: z.infer<typeof baseSchema>) {
@@ -36,14 +38,27 @@ async function run(kind: Kind, fd: FormData): Promise<R> {
   const d = p.data
   if (!d.key || d.key.length < 8) return { error: 'Please retry' }
   const supabase = await createClient()
-  const { error: partyErr, party } = await resolveParty(supabase, kind, d)
-  if (partyErr) return { error: partyErr }
   const common = { p_items: d.items, p_discount: d.discount, p_tax: d.tax, p_method: d.method, p_paid: d.paid, p_key: d.key, p_notes: d.notes || null }
-  const { data: id, error } = kind === 'sale'
-    ? await supabase.rpc('create_sale', { p_customer: party, ...common } as any)
-    : await supabase.rpc('create_purchase', { p_supplier: party, p_charges: d.charges, ...common } as any)
+  let id: string | null = null
+  let error: { message: string } | null = null
+  if (kind === 'sale') {
+    const res = await supabase.rpc('create_sale', {
+      p_customer: d.party_id ?? null,
+      ...common,
+      p_new_name: !d.party_id ? (d.new_party?.name || null) : null,
+      p_new_mobile: !d.party_id ? (d.new_party?.mobile || null) : null,
+      p_advance_used: d.advance_used,
+      p_advance_added: d.advance_added,
+    } as any)
+    id = res.data; error = res.error
+  } else {
+    const { error: partyErr, party } = await resolveParty(supabase, kind, d)
+    if (partyErr) return { error: partyErr }
+    const res = await supabase.rpc('create_purchase', { p_supplier: party, p_charges: d.charges, ...common } as any)
+    id = res.data; error = res.error
+  }
   if (error) return { error: error.message }
-  revalidatePath(c.base); revalidatePath('/stock'); revalidatePath('/dashboard'); revalidatePath('/history'); revalidatePath('/reports')
+  revalidatePath(c.base); revalidatePath(kind === 'sale' ? '/customers' : '/suppliers'); revalidatePath('/stock'); revalidatePath('/dashboard'); revalidatePath('/history'); revalidatePath('/reports')
   redirect(`${c.base}/${id}`)
 }
 
@@ -56,14 +71,26 @@ async function runUpdate(kind: Kind, fd: FormData): Promise<R> {
   const d = p.data
   if (!d.id) return { error: 'Missing document ID' }
   const supabase = await createClient()
-  const { error: partyErr, party } = await resolveParty(supabase, kind, d)
-  if (partyErr) return { error: partyErr }
   const common = { p_id: d.id, p_items: d.items, p_discount: d.discount, p_tax: d.tax, p_method: d.method, p_paid: d.paid, p_notes: d.notes || null }
-  const { error } = kind === 'sale'
-    ? await supabase.rpc('update_sale', { p_customer: party, ...common } as any)
-    : await supabase.rpc('update_purchase', { p_supplier: party, p_charges: d.charges, ...common } as any)
+  let error: { message: string } | null = null
+  if (kind === 'sale') {
+    const res = await supabase.rpc('update_sale', {
+      p_customer: d.party_id ?? null,
+      ...common,
+      p_new_name: !d.party_id ? (d.new_party?.name || null) : null,
+      p_new_mobile: !d.party_id ? (d.new_party?.mobile || null) : null,
+      p_advance_used: d.advance_used,
+      p_advance_added: d.advance_added,
+    } as any)
+    error = res.error
+  } else {
+    const { error: partyErr, party } = await resolveParty(supabase, kind, d)
+    if (partyErr) return { error: partyErr }
+    const res = await supabase.rpc('update_purchase', { p_supplier: party, p_charges: d.charges, ...common } as any)
+    error = res.error
+  }
   if (error) return { error: error.message }
-  revalidatePath(c.base); revalidatePath(`${c.base}/${d.id}`); revalidatePath('/stock'); revalidatePath('/dashboard'); revalidatePath('/history'); revalidatePath('/reports')
+  revalidatePath(c.base); revalidatePath(`${c.base}/${d.id}`); revalidatePath(kind === 'sale' ? '/customers' : '/suppliers'); revalidatePath('/stock'); revalidatePath('/dashboard'); revalidatePath('/history'); revalidatePath('/reports')
   redirect(`${c.base}/${d.id}`)
 }
 
@@ -77,7 +104,7 @@ export async function cancelDoc(_: R, fd: FormData): Promise<R> {
   const kind = kindOf(fd); if (!kind) return { error: 'Invalid request' }
   const { error } = await (await createClient()).rpc(DOC[kind].cancelRpc as any, { p_id: String(fd.get('id')) })
   if (error) return { error: error.message }
-  revalidatePath(DOC[kind].base); revalidatePath('/stock'); revalidatePath('/dashboard')
+  revalidatePath(DOC[kind].base); revalidatePath(kind === 'sale' ? '/customers' : '/suppliers'); revalidatePath('/stock'); revalidatePath('/dashboard')
 }
 export async function recordPayment(_: R, fd: FormData): Promise<R> {
   const kind = kindOf(fd); if (!kind) return { error: 'Invalid request' }

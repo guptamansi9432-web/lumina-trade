@@ -1,13 +1,14 @@
 import { notFound } from 'next/navigation'
 import ProductForm from '@/components/ProductForm'
 import { createClient } from '@/lib/supabase/server'
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+import { safeReturn } from '@/lib/utils'
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ returnTo?: string }> }) {
+  const [{ id }, { returnTo }] = await Promise.all([params, searchParams])
   const supabase = await createClient()
   const [{ data: product }, { data: cats }] = await Promise.all([
     supabase.from('products').select('*').eq('id', id).is('deleted_at', null).single(),
     supabase.from('categories').select('id, name').order('name'),
   ])
   if (!product) notFound()
-  return <div className="space-y-4"><h1 className="text-2xl font-bold">Edit Product</h1><ProductForm product={product} categories={cats ?? []} /></div>
+  return <div className="space-y-4"><h1 className="text-2xl font-bold">Edit Product</h1><ProductForm product={product} categories={cats ?? []} returnTo={safeReturn(returnTo, '/stock')} /></div>
 }

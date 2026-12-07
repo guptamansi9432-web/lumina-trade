@@ -3,11 +3,13 @@ import { useActionState, useState } from 'react'
 import Link from 'next/link'
 import { saveProduct } from '@/app/(app)/stock/actions'
 import { PRODUCT_UNITS } from '@/lib/units'
+import { safeReturn } from '@/lib/utils'
 
 type P = Record<string, any>
 type Category = { id: string; name: string }
 
-export default function ProductForm({ product, categories }: { product?: P; categories: Category[] }) {
+export default function ProductForm({ product, categories, returnTo }: { product?: P; categories: Category[]; returnTo?: string }) {
+  const backHref = safeReturn(returnTo, '/stock')
   const [state, action, pending] = useActionState(saveProduct, undefined)
   const currentUnit = product?.unit ?? 'pcs'
   const hasCustomLegacyUnit = Boolean(currentUnit && !(PRODUCT_UNITS as readonly string[]).includes(currentUnit))
@@ -23,6 +25,7 @@ export default function ProductForm({ product, categories }: { product?: P; cate
   return (
     <form action={action} className="card max-w-3xl space-y-4 p-6">
       {product && <input type="hidden" name="id" value={product.id} />}
+      <input type="hidden" name="returnTo" value={backHref} />
       <div className="grid gap-4 sm:grid-cols-2">
         {f('name', 'Product Name')}{f('sku', 'SKU / Product Code')}
         <div>
@@ -77,7 +80,7 @@ export default function ProductForm({ product, categories }: { product?: P; cate
         <textarea name="description" defaultValue={product?.description ?? ''} className="input" rows={3} /></div>
       {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
       <div className="flex gap-2"><button className="btn" disabled={pending}>{pending ? 'Saving…' : 'Save Product'}</button>
-        <Link href="/stock" className="btn-outline">Cancel</Link></div>
+        <Link href={backHref} className="btn-outline">Cancel</Link></div>
     </form>
   )
 }

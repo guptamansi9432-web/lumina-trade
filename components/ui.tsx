@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { qs } from '@/lib/utils'
+import { PAGE, qs } from '@/lib/utils'
+import PageSizeSelect from '@/components/PageSizeSelect'
 const tone: Record<string, string> = {
   paid: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
   completed: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
@@ -18,12 +19,16 @@ export const TypeBadge = ({ t }: { t: string }) => {
 }
 export function Pager({ page, total, size, params }: { page: number; total: number; size: number; params: Record<string, string | undefined> }) {
   const from = total ? (page - 1) * size + 1 : 0, to = Math.min(page * size, total)
+  const sizeParam = size !== PAGE ? String(size) : undefined
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-slate-50 px-4 py-3 text-sm text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
-      <span>Showing {from}-{to} of {total}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <span>Showing {from}-{to} of {total}</span>
+        <PageSizeSelect size={size} params={params} />
+      </div>
       <div className="flex gap-2">
-        {page > 1 && <Link className="btn-outline" href={qs({ ...params, page: String(page - 1) })}>Previous</Link>}
-        {page * size < total && <Link className="btn-outline" href={qs({ ...params, page: String(page + 1) })}>Next</Link>}
+        {page > 1 && <Link className="btn-outline" href={qs({ ...params, page: String(page - 1), size: sizeParam })}>Previous</Link>}
+        {page * size < total && <Link className="btn-outline" href={qs({ ...params, page: String(page + 1), size: sizeParam })}>Next</Link>}
       </div>
     </div>
   )

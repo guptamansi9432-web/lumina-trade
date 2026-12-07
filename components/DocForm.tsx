@@ -2,9 +2,10 @@
 import { useActionState, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Plus, Trash2 } from 'lucide-react'
-import { money } from '@/lib/utils'
+import { money, normPhone } from '@/lib/utils'
 import { DOC, type Kind } from '@/lib/docs'
 
+type Party = { id: string; name: string; mobile?: string | null; advance_balance?: number | null }
 type Product = { id: string; name: string; sku: string; unit: string; selling_price: number; purchase_price: number; current_stock: number }
 type Row = { k: number; product_id: string; qty: string; price: string }
 type Act = (s: any, f: FormData) => Promise<{ error?: string } | undefined>
@@ -18,6 +19,8 @@ export type DocInitial = {
   subtotal: number
   total: number
   paid_amount: number
+  advance_used?: number
+  advance_added?: number
   payment_method: string
   payment_status: string
   notes: string | null
@@ -25,14 +28,18 @@ export type DocInitial = {
 let seq = 100
 
 export default function DocForm({ kind, parties, products, taxEnabled, taxRate, canEditPrice, initial, action }:
-  { kind: Kind; parties: { id: string; name: string }[]; products: Product[]; taxEnabled: boolean; taxRate: number; canEditPrice: boolean; initial?: DocInitial; action: Act }) {
+  { kind: Kind; parties: Party[]; products: Product[]; taxEnabled: boolean; taxRate: number; canEditPrice: boolean; initial?: DocInitial; action: Act }) {
   const sale = kind === 'sale', c = DOC[kind]
   const [state, formAction, pending] = useActionState(action, undefined)
   const [key, setKey] = useState('')
   useEffect(() => setKey(crypto.randomUUID()), [])
 
+  const oldAdvUsed = sale ? Number(initial?.advance_used ?? 0) : 0
+  const oldAdvAdded = sale ? Number(initial?.advance_added ?? 0) : 0
+  const oldCashPaid = initial ? Math.max(Number(initial.paid_amount ?? 0) - oldAdvUsed, 0) : 0
+  const oldNetTotal = initial ? Math.max(Number(initial.total ?? 0) - oldAdvUsed, 0) : 0
   const initStatus = initial
-    ? (initial.paid_amount <= 0 ? 'unpaid' : initial.paid_amount < initial.total ? 'partial' : 'paid')
+    ? (oldNetTotal === 0 ? 'paid' : oldCashPaid <= 0 ? 'unpaid' : oldCashPaid < oldNetTotal ? 'partial' : 'paid')
     : 'paid'
 
   const [party, setParty] = useState(initial?.party_id ?? '')
@@ -46,8 +53,30 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
   const [charges, setCharges] = useState(initial?.charges != null ? String(initial.charges) : '0')
   const [method, setMethod] = useState(initial?.payment_method ?? 'cash')
   const [status, setStatus] = useState(initStatus)
-  const [partial, setPartial] = useState(initial && initStatus === 'partial' ? String(initial.paid_amount) : '')
+  const [partial, setPartial] = useState(initial && initStatus === 'partial' ? String(oldCashPaid) : '')
+  const [useAdvance, setUseAdvance] = useState(oldAdvUsed > 0 ? String(oldAdvUsed) : '')
+  const [addAdvance, setAddAdvance] = useState(oldAdvAdded > 0 ? String(oldAdvAdded) : '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
+
+  const matchedByMobile = useMemo(() => {
+    if (!sale || !np?.mobile) return null
+    const target = normPhone(np.mobile)
+    return target ? parties.find((p) => normPhone(p.mobile) === target) ?? null : null
+  }, [sale, np, parties])
+
+  const selectedParty = useMemo(
+    () => (party ? parties.find((p) => p.id === party) ?? null : matchedByMobile),
+    [party, parties, matchedByMobile]
+  )
+
+  const availableAdvance = useMemo(() => {
+    if (!sale || !selectedParty) return 0
+    const raw = Number(selectedParty.advance_balance ?? 0)
+    if (initial && selectedParty.id === initial.party_id) {
+      return Math.max(raw + oldAdvUsed - oldAdvAdded, 0)
+    }
+    return Math.max(raw, 0)
+  }, [sale, selectedParty, initial, oldAdvUsed, oldAdvAdded])
 
   const origQtyByProduct = useMemo(() => {
     const m = new Map<string, number>()
@@ -66,12 +95,20 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
     ? Math.round((subtotal - disc) * taxRate) / 100
     : (initial && subtotal === Number(initial.subtotal) && disc === Number(initial.discount) ? Number(initial.tax) : 0)
   const total = subtotal - disc + tax + (sale ? 0 : Number(charges) || 0)
-  const paid = status === 'paid' ? total : status === 'unpaid' ? 0 : Number(partial) || 0
+  const maxUseAdvance = sale ? Math.min(availableAdvance, total) : 0
+  const advUsed = sale ? Math.min(Math.max(Number(useAdvance) || 0, 0), maxUseAdvance) : 0
+  const hasCustomerTarget = Boolean(selectedParty || np?.name?.trim())
+  const advAdded = sale && hasCustomerTarget ? Math.max(Number(addAdvance) || 0, 0) : 0
+  const netPayable = Math.max(total - advUsed, 0)
+  const paid = status === 'paid' ? netPayable : status === 'unpaid' ? 0 : Math.min(Math.max(Number(partial) || 0, 0), netPayable)
   const payload = JSON.stringify({
     ...(initial ? { id: initial.id } : {}),
-    party_id: party || null, new_party: np?.name ? np : null,
+    party_id: party || null,
+    new_party: np && (np.name.trim() || np.mobile.trim()) ? { name: np.name.trim(), mobile: np.mobile.trim() } : null,
     items: rows.map((r) => ({ product_id: r.product_id, quantity: Number(r.qty), unit_price: Number(r.price) })),
-    discount: disc, charges: sale ? 0 : Number(charges) || 0, tax, method, paid, key, notes,
+    discount: disc, charges: sale ? 0 : Number(charges) || 0, tax, method, paid,
+    advance_used: advUsed, advance_added: advAdded,
+    key, notes,
   })
   const over = (r: Row) => {
     if (!sale || !r.product_id) return false
@@ -88,12 +125,34 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
       <div className="card grid gap-4 p-5 sm:grid-cols-2">
         <div><label className="label">{sale ? 'Customer' : 'Supplier'}</label>
           <div className="flex gap-2">
-            <select value={party} onChange={(e) => { setParty(e.target.value); setNp(null) }} className="input">
-              <option value="">{sale ? 'Walk-in customer' : 'Select supplier'}</option>{parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            <select value={party} onChange={(e) => { setParty(e.target.value); setNp(null); if (!e.target.value) { setUseAdvance(''); setAddAdvance('') } }} className="input">
+              <option value="">{sale ? 'Walk-in customer' : 'Select supplier'}</option>
+              {parties.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {sale && p.mobile ? ` (${p.mobile})` : ''}
+                  {sale && Number(p.advance_balance ?? 0) > 0 ? ` — Adv ${money(p.advance_balance)}` : ''}
+                </option>
+              ))}
+            </select>
             <button type="button" className="btn-outline whitespace-nowrap" onClick={() => { setParty(''); setNp(np ? null : { name: '', mobile: '' }) }}>{np ? 'Cancel' : 'New'}</button></div>
-          {np && <div className="mt-2 grid grid-cols-2 gap-2">
-            <input className="input" placeholder="Name" value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} />
-            <input className="input" placeholder="Mobile" value={np.mobile} onChange={(e) => setNp({ ...np, mobile: e.target.value })} /></div>}</div>
+          {np && <div className="mt-2 space-y-1.5">
+            <div className="grid grid-cols-2 gap-2">
+              <input className="input" placeholder="Name" value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} />
+              <input className="input" placeholder="Mobile" value={np.mobile} onChange={(e) => setNp({ ...np, mobile: e.target.value })} />
+            </div>
+            {matchedByMobile && (
+              <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                Matches existing customer: <b>{matchedByMobile.name}</b> (Advance: {money(matchedByMobile.advance_balance ?? 0)}) — will link to this profile.
+              </p>
+            )}
+          </div>}
+          {sale && selectedParty && (
+            <div className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+              Available Advance: <b className="text-emerald-700 dark:text-emerald-400">{money(availableAdvance)}</b>
+            </div>
+          )}
+        </div>
         <div><label className="label">Notes</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       </div>
       <div className="card space-y-3 p-4 sm:p-5">
@@ -140,7 +199,51 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
             {['cash', 'upi', 'bank_transfer', 'card', 'other'].map((m) => <option key={m} value={m}>{m.replace('_', ' ').replace(/^\w/, (c) => c.toUpperCase())}</option>)}</select></div>
           <div><label className="label">Payment status</label><select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="paid">Paid</option><option value="partial">Partially Paid</option><option value="unpaid">Unpaid</option></select></div>
-          {status === 'partial' && <div><label className="label">Amount paid</label><input type="number" min="0" step="0.01" className="input" value={partial} onChange={(e) => setPartial(e.target.value)} /></div>}
+          {status === 'partial' && <div><label className="label">Amount paid</label><input type="number" min="0" max={netPayable} step="0.01" className="input" value={partial} onChange={(e) => setPartial(e.target.value)} /></div>}
+          {sale && (
+            <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="label mb-0">Use Advance</label>
+                  {maxUseAdvance > 0 && (
+                    <button type="button" onClick={() => setUseAdvance(String(maxUseAdvance))} className="text-xs font-medium text-brand hover:underline">
+                      Max ({money(maxUseAdvance)})
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  max={maxUseAdvance}
+                  step="0.01"
+                  disabled={maxUseAdvance <= 0}
+                  placeholder={availableAdvance > 0 ? `Up to ${money(maxUseAdvance)}` : 'No advance available'}
+                  className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60"
+                  value={useAdvance}
+                  onChange={(e) => setUseAdvance(e.target.value)}
+                />
+                {Number(useAdvance) > maxUseAdvance && (
+                  <div className="mt-1 text-xs text-amber-600 dark:text-amber-400">Capped at {money(maxUseAdvance)}</div>
+                )}
+              </div>
+              <div>
+                <label className="label">Add Advance</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  disabled={!hasCustomerTarget}
+                  placeholder={hasCustomerTarget ? 'Extra advance deposit' : 'Select or add customer'}
+                  className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60"
+                  value={addAdvance}
+                  onChange={(e) => setAddAdvance(e.target.value)}
+                />
+                {!hasCustomerTarget && (
+                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Select or enter a customer to save advance.</div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
         <div className="card space-y-2 p-5 text-sm">
           <div className="flex justify-between"><span>Subtotal</span><b>{money(subtotal)}</b></div>
@@ -148,7 +251,16 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
           {!sale && <div className="flex items-center justify-between"><span>Additional charges</span><input type="number" min="0" step="0.01" className="input w-32 text-right" value={charges} onChange={(e) => setCharges(e.target.value)} /></div>}
           {(taxEnabled || tax > 0) && <div className="flex justify-between"><span>Tax{taxEnabled ? ` (${taxRate}%)` : ''}</span><b>{money(tax)}</b></div>}
           <div className="flex justify-between border-t pt-2 text-lg"><span>Grand total</span><b>{money(total)}</b></div>
-          <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Outstanding</span><span>{money(Math.max(total - paid, 0))}</span></div>
+          {sale && advUsed > 0 && (
+            <>
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><span>Used from Advance</span><span>-{money(advUsed)}</span></div>
+              <div className="flex justify-between font-semibold"><span>Net Payable</span><span>{money(netPayable)}</span></div>
+            </>
+          )}
+          <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Outstanding</span><span>{money(Math.max(netPayable - paid, 0))}</span></div>
+          {sale && advAdded > 0 && (
+            <div className="flex justify-between border-t pt-2 text-emerald-700 dark:text-emerald-400"><span>Added to Customer Advance</span><b>+{money(advAdded)}</b></div>
+          )}
         </div>
       </div>
       {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}

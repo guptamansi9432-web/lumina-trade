@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { PRODUCT_UNITS } from '@/lib/units'
+import { safeReturn } from '@/lib/utils'
 
 export type ProductState = { error?: string } | undefined
 export type CategoryState = { error?: string; message?: string } | undefined
@@ -96,8 +97,9 @@ export async function saveProduct(_: ProductState, fd: FormData): Promise<Produc
     if (error) return { error: error.code === '23505' ? 'That SKU already exists.' : error.message }
   }
 
+  const returnTo = safeReturn(fd.get('returnTo'), '/stock')
   revalidatePath('/stock')
-  redirect('/stock')
+  redirect(returnTo)
 }
 
 export async function adjustStock(_: { error?: string; message?: string } | undefined, fd: FormData) {

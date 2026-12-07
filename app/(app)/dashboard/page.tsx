@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { money, num, fmtDate } from '@/lib/utils'
+import { money, num, fmtDate, TZ } from '@/lib/utils'
+import PaymentFlowCard from '@/components/PaymentFlowCard'
 
 const UNITS = { daily: ['day', 7], weekly: ['week', 8], monthly: ['month', 12], yearly: ['year', 5] } as const
 type Period = keyof typeof UNITS
@@ -11,8 +12,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [unit, count] = UNITS[period]
   const supabase = await createClient()
   const [{ data: s }, { data: series }, { data: recent }, { data: lowItems }, { data: best }, { data: newProducts }, { data: recentSales }, { data: recentPurchases }] = await Promise.all([
-    supabase.rpc('dashboard_stats', { p_tz: process.env.NEXT_PUBLIC_TZ || 'UTC' }),
-    supabase.rpc('sales_series', { p_unit: unit, p_count: count }),
+    supabase.rpc('dashboard_stats', { p_tz: TZ }),
+    supabase.rpc('sales_series', { p_unit: unit, p_count: count, p_tz: TZ } as any),
     supabase.from('transaction_history').select('*').order('created_at', { ascending: false }).limit(6),
     supabase.from('products').select('id,name,sku,current_stock,unit,stock_status').is('deleted_at', null)
       .in('stock_status', ['low', 'out']).order('current_stock').limit(5),
@@ -35,6 +36,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {cards.map(([k, v]) => <div key={k} className="card p-4 sm:p-5"><div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">{k}</div><div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-bold">{v}</div></div>)}
       </div>
+      <PaymentFlowCard
+        data={{
+          today: { upi: Number(st.flow_today_upi ?? 0), cash: Number(st.flow_today_cash ?? 0) },
+          weekly: { upi: Number(st.flow_week_upi ?? 0), cash: Number(st.flow_week_cash ?? 0) },
+          monthly: { upi: Number(st.flow_month_upi ?? 0), cash: Number(st.flow_month_cash ?? 0) },
+        }}
+      />
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
         <div className="card p-4 sm:p-5 lg:col-span-2">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Sales Overview</h2>
@@ -50,7 +58,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
           <div className="mt-2 flex gap-1.5 sm:gap-3 text-[10px] sm:text-xs text-slate-500 dark:text-slate-400">
             {rows.map((r) => <div key={r.bucket} className="flex-1 truncate text-center">
-              {new Date(r.bucket).toLocaleDateString('en-US', unit === 'year' ? { year: 'numeric' } : unit === 'month' ? { month: 'short' } : { month: 'short', day: 'numeric' })}</div>)}
+              {new Date(r.bucket).toLocaleDateString('en-US', unit === 'year' ? { year: 'numeric', timeZone: TZ } : unit === 'month' ? { month: 'short', timeZone: TZ } : { month: 'short', day: 'numeric', timeZone: TZ })}</div>)}
           </div>
         </div>
         <div className="card space-y-3 p-5">
