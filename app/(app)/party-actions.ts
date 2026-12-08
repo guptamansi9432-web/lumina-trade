@@ -7,15 +7,47 @@ import { PARTY, type PartyKind } from '@/lib/docs'
 type R = { error?: string; message?: string } | undefined
 const METHODS = ['cash', 'upi', 'bank_transfer', 'card', 'other'] as const
 const kindOf = (fd: FormData) => { const k = String(fd.get('kind')); return k in PARTY ? (k as PartyKind) : null }
-const schema = z.object({ name: z.string().trim().min(1, 'Name is required'), mobile: z.string().trim().optional(), email: z.string().trim().email('Invalid email').or(z.literal('')).optional(), address: z.string().optional() })
+const schema = z.object({
+  name: z.string().trim().min(1, 'Name is required'),
+  mobile: z.string().trim().optional(),
+  email: z.string().trim().email('Invalid email').or(z.literal('')).optional(),
+  address: z.string().optional(),
+  advance_amount: z.preprocess(
+    (v) => (v === '' || v == null ? 0 : v),
+    z.coerce.number().min(0, 'Advance amount cannot be negative')
+  ),
+  advance_method: z.enum(METHODS).optional().default('cash'),
+  advance_notes: z.string().trim().optional(),
+})
 
 export async function saveParty(_: R, fd: FormData): Promise<R> {
   const kind = kindOf(fd); if (!kind) return { error: 'Invalid request' }
   const p = schema.safeParse(Object.fromEntries(fd)); if (!p.success) return { error: p.error.issues[0].message }
   const id = String(fd.get('id') || ''), supabase = await createClient()
   const row = { name: p.data.name, mobile: p.data.mobile || null, email: p.data.email || null, address: p.data.address || null }
-  const { error } = id ? await supabase.from(kind).update(row).eq('id', id) : await supabase.from(kind).insert(row)
-  if (error) return { error: error.message }
+  let targetId = id
+  if (id) {
+    const { error } = await supabase.from(kind).update(row).eq('id', id)
+    if (error) return { error: error.message }
+  } else {
+    const { data: created, error } = await supabase.from(kind).insert(row).select('id').single()
+    if (error || !created) return { error: error?.message ?? 'Could not save record' }
+    targetId = created.id
+  }
+
+  if (kind === 'customers' && p.data.advance_amount > 0) {
+    const { error: advErr } = await supabase.rpc('add_customer_advance', {
+      p_customer: targetId,
+      p_amount: p.data.advance_amount,
+      p_method: p.data.advance_method,
+      p_notes: p.data.advance_notes || (id ? 'Added on Edit Customer' : 'Initial advance'),
+    } as any)
+    if (advErr) return { error: advErr.message }
+    revalidatePath(`/customers/${targetId}`)
+    revalidatePath('/sales/new')
+    revalidatePath('/dashboard')
+  }
+
   revalidatePath(PARTY[kind].base); redirect(PARTY[kind].base)
 }
 export async function deleteParty(_: R, fd: FormData): Promise<R> {
