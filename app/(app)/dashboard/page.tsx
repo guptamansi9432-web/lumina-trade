@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { money, num, fmtDate, TZ } from '@/lib/utils'
+import { addDays, money, num, fmtDate, todayStr, TZ } from '@/lib/utils'
 import PaymentFlowCard from '@/components/PaymentFlowCard'
 
 const UNITS = { daily: ['day', 7], weekly: ['week', 8], monthly: ['month', 12], yearly: ['year', 5] } as const
@@ -26,19 +26,40 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const profit = st.month_revenue - st.month_cogs - st.month_expenses
   const rows: { bucket: string; total: number }[] = series ?? []
   const max = Math.max(...rows.map((r) => Number(r.total)), 1)
-  const cards = [
-    ["Today's Sales", money(st.today_sales)], ['Total Items', num(st.total_items)], ['Stock In', num(st.stock_in)],
-    ['Stock Out', num(st.stock_out)], ['Total Revenue', money(st.revenue)], ['Net Profit (month)', money(profit)], ['Total Purchases', money(st.purchases)], ['Total Expenses', money(st.expenses)],
+  const todayIso = todayStr()
+  const yesterdayIso = addDays(todayIso, -1)
+  const shortDate = (iso: string) =>
+    new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+  const todayLabel = shortDate(todayIso)
+  const yesterdayLabel = shortDate(yesterdayIso)
+  const cards: [string, string, string?][] = [
+    [`Today's Sales (${todayLabel})`, money(st.today_sales), `Yesterday (${yesterdayLabel}): ${money(st.yesterday_sales)}`],
+    ['Total Items', num(st.total_items)],
+    ['Stock In', num(st.stock_in)],
+    ['Stock Out', num(st.stock_out)],
+    ['Total Revenue', money(st.revenue)],
+    ['Net Profit (month)', money(profit)],
+    ['Total Purchases', money(st.purchases)],
+    ['Total Expenses', money(st.expenses)],
   ]
   return (
     <div className="space-y-4 sm:space-y-6">
       <h1 className="text-2xl font-bold">Dashboard</h1>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {cards.map(([k, v]) => <div key={k} className="card p-4 sm:p-5"><div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">{k}</div><div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-bold">{v}</div></div>)}
+        {cards.map(([k, v, sub]) => (
+          <div key={k} className="card p-4 sm:p-5">
+            <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">{k}</div>
+            <div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-bold">{v}</div>
+            {sub && <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
+          </div>
+        ))}
       </div>
       <PaymentFlowCard
+        todayLabel={todayLabel}
+        yesterdayLabel={yesterdayLabel}
         data={{
           today: { upi: Number(st.flow_today_upi ?? 0), cash: Number(st.flow_today_cash ?? 0) },
+          yesterday: { upi: Number(st.flow_yesterday_upi ?? 0), cash: Number(st.flow_yesterday_cash ?? 0) },
           weekly: { upi: Number(st.flow_week_upi ?? 0), cash: Number(st.flow_week_cash ?? 0) },
           monthly: { upi: Number(st.flow_month_upi ?? 0), cash: Number(st.flow_month_cash ?? 0) },
         }}

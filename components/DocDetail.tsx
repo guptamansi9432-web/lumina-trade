@@ -44,7 +44,12 @@ export default async function DocDetail({ kind, id }: { kind: Kind; id: string }
       <div className="card space-y-6 p-4 sm:p-8 print:border-0 print:bg-white print:text-black print:shadow-none">
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-between"><div><div className="text-xl font-bold">{prof?.business_name || 'Apna Mart'}</div>
           <div className="text-sm text-slate-500 dark:text-slate-400">{kind === 'sale' ? 'Tax Invoice' : 'Purchase Record'}</div></div>
-          <div className="text-sm sm:text-right"><div className="font-mono text-lg font-bold">{d[c.ref]}</div><div>{fmtDate(d[c.dateCol])}</div>
+          <div className="text-sm sm:text-right"><div className="font-mono text-lg font-bold">{d[c.ref]}</div>
+            <div>{c.noun} Date: {fmtDate(d[c.dateCol])}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 print:hidden">
+              Entered: {fmtDate(d.created_at)}
+              {d.updated_at ? ` · Updated: ${fmtDate(d.updated_at)}` : ''}
+            </div>
             <StatusBadge s={cancelled ? 'cancelled' : d.payment_status} /></div></div>
         <div className="text-sm"><div className="text-slate-500 dark:text-slate-400">{c.partyLabel}</div><div className="font-semibold">{party?.name ?? 'Walk-in customer'}</div>
           <div>{[party?.mobile, party?.email, party?.address].filter(Boolean).join(' · ')}</div></div>

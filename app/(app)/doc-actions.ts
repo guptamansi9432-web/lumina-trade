@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
+import { TZ } from '@/lib/utils'
 
 type R = { error?: string; message?: string } | undefined
 const METHODS = ['cash', 'upi', 'bank_transfer', 'card', 'other'] as const
@@ -15,6 +16,7 @@ const baseSchema = z.object({
   discount: z.coerce.number().min(0).default(0), charges: z.coerce.number().min(0).default(0), tax: z.coerce.number().min(0).default(0),
   method: z.enum(METHODS), paid: z.coerce.number().min(0),
   advance_used: z.coerce.number().min(0).default(0), advance_added: z.coerce.number().min(0).default(0),
+  doc_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   key: z.string().optional(), notes: z.string().optional(),
 })
 
@@ -38,7 +40,17 @@ async function run(kind: Kind, fd: FormData): Promise<R> {
   const d = p.data
   if (!d.key || d.key.length < 8) return { error: 'Please retry' }
   const supabase = await createClient()
-  const common = { p_items: d.items, p_discount: d.discount, p_tax: d.tax, p_method: d.method, p_paid: d.paid, p_key: d.key, p_notes: d.notes || null }
+  const common = {
+    p_items: d.items,
+    p_discount: d.discount,
+    p_tax: d.tax,
+    p_method: d.method,
+    p_paid: d.paid,
+    p_key: d.key,
+    p_notes: d.notes || null,
+    p_date: d.doc_date || null,
+    p_tz: TZ,
+  }
   let id: string | null = null
   let error: { message: string } | null = null
   if (kind === 'sale') {
@@ -71,7 +83,17 @@ async function runUpdate(kind: Kind, fd: FormData): Promise<R> {
   const d = p.data
   if (!d.id) return { error: 'Missing document ID' }
   const supabase = await createClient()
-  const common = { p_id: d.id, p_items: d.items, p_discount: d.discount, p_tax: d.tax, p_method: d.method, p_paid: d.paid, p_notes: d.notes || null }
+  const common = {
+    p_id: d.id,
+    p_items: d.items,
+    p_discount: d.discount,
+    p_tax: d.tax,
+    p_method: d.method,
+    p_paid: d.paid,
+    p_notes: d.notes || null,
+    p_date: d.doc_date || null,
+    p_tz: TZ,
+  }
   let error: { message: string } | null = null
   if (kind === 'sale') {
     const res = await supabase.rpc('update_sale', {

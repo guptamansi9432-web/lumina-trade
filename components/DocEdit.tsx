@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import DocForm, { type DocInitial } from '@/components/DocForm'
 import { createClient } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
+import { dateStr } from '@/lib/utils'
 import { updatePurchase, updateSale } from '@/app/(app)/doc-actions'
 
 export default async function DocEdit({ kind, id }: { kind: Kind; id: string }) {
@@ -36,6 +37,7 @@ export default async function DocEdit({ kind, id }: { kind: Kind; id: string }) 
     advance_added: kind === 'sale' ? Number(d.advance_added ?? 0) : 0,
     payment_method: d.payment_method,
     payment_status: d.payment_status,
+    doc_date: d[c.dateCol] ? dateStr(d[c.dateCol]) : undefined,
     notes: d.notes ?? null,
   }
 

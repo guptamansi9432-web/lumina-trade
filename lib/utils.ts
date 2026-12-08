@@ -9,6 +9,7 @@ export const fmtDate = (d: string) =>
 export const moneyPlain = (n: number | string | null | undefined) =>
   new Intl.NumberFormat(loc, { style: 'currency', currency: cur, currencyDisplay: 'code' }).format(Number(n ?? 0))
 export const todayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ })
+export const dateStr = (d: string) => new Date(d).toLocaleDateString('en-CA', { timeZone: TZ })
 export const nowTimeStr = () => new Date().toLocaleTimeString('en-GB', { hour12: false, timeZone: TZ })
 export const addDays = (s: string, n: number) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 export const PAGE = 20

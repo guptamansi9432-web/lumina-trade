@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Plus, Trash2 } from 'lucide-react'
-import { money, normPhone } from '@/lib/utils'
+import { money, normPhone, todayStr } from '@/lib/utils'
 import { DOC, type Kind } from '@/lib/docs'
 import ProductSelect, { type SelectableProduct } from '@/components/ProductSelect'
 
@@ -24,6 +24,7 @@ export type DocInitial = {
   advance_added?: number
   payment_method: string
   payment_status: string
+  doc_date?: string
   notes: string | null
 }
 let seq = 100
@@ -58,6 +59,7 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
   const [useAdvance, setUseAdvance] = useState(oldAdvUsed > 0 ? String(oldAdvUsed) : '')
   const [addAdvance, setAddAdvance] = useState(oldAdvAdded > 0 ? String(oldAdvAdded) : '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [docDate, setDocDate] = useState(initial?.doc_date ?? todayStr())
 
   const matchedByMobile = useMemo(() => {
     if (!sale || !np?.mobile) return null
@@ -109,6 +111,7 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
     items: rows.map((r) => ({ product_id: r.product_id, quantity: Number(r.qty), unit_price: Number(r.price) })),
     discount: disc, charges: sale ? 0 : Number(charges) || 0, tax, method, paid,
     advance_used: advUsed, advance_added: advAdded,
+    doc_date: docDate,
     key, notes,
   })
   const over = (r: Row) => {
@@ -123,7 +126,7 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
   return (
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
-      <div className="card grid gap-4 p-5 sm:grid-cols-2">
+      <div className="card grid gap-4 p-5 md:grid-cols-3">
         <div><label className="label">{sale ? 'Customer' : 'Supplier'}</label>
           <div className="flex gap-2">
             <select value={party} onChange={(e) => { setParty(e.target.value); setNp(null); if (!e.target.value) { setUseAdvance(''); setAddAdvance('') } }} className="input">
@@ -153,6 +156,11 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
               Available Advance: <b className="text-emerald-700 dark:text-emerald-400">{money(availableAdvance)}</b>
             </div>
           )}
+        </div>
+        <div>
+          <label className="label">{sale ? 'Sale Date' : 'Purchase Date'}</label>
+          <input type="date" className="input" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Entry / updated date is tracked as today automatically.</p>
         </div>
         <div><label className="label">Notes</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       </div>

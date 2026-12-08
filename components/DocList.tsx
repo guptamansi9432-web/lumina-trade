@@ -44,7 +44,12 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
                   <div>
                     <Link href={`${c.base}/${r.id}`} className="font-mono text-sm font-semibold text-brand">{r[c.ref]}</Link>
                     <div className="text-sm font-medium">{r[c.partyTable]?.name ?? (kind === 'sale' ? 'Walk-in' : '—')}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{fmtDate(r[c.dateCol])} · {num(qtyTotal)} items</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      {c.noun} Date: {fmtDate(r[c.dateCol])} · {num(qtyTotal)} items
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {r.updated_at ? 'Updated' : 'Entered'}: {fmtDate(r.updated_at ?? r.created_at)}
+                    </div>
                   </div>
                   <StatusBadge s={cancelled ? 'cancelled' : r.payment_status} />
                 </div>
@@ -65,7 +70,7 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
         </div>
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[900px] text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>
-            <Th>{c.noun} #</Th><Th>{c.partyLabel}</Th><Th right>Items</Th><Th right>Total</Th><Th right>Paid</Th><Th right>Outstanding</Th><Th>Status</Th><Th>Date</Th><Th>Actions</Th></tr></thead>
+            <Th>{c.noun} #</Th><Th>{c.partyLabel}</Th><Th right>Items</Th><Th right>Total</Th><Th right>Paid</Th><Th right>Outstanding</Th><Th>Status</Th><Th>{c.noun} Date</Th><Th>Entry / Updated</Th><Th>Actions</Th></tr></thead>
             <tbody>{rows.map((r) => {
               const cancelled = r.status === 'cancelled', out = cancelled ? 0 : r.total - r.paid_amount
               return (<tr key={r.id} className={`border-t ${cancelled ? 'text-slate-400 dark:text-slate-500' : ''}`}>
@@ -76,10 +81,14 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
                 <td className="px-4 py-3 text-right">{money(out)}</td>
                 <td className="px-4 py-3"><StatusBadge s={cancelled ? 'cancelled' : r.payment_status} /></td>
                 <td className="px-4 py-3">{fmtDate(r[c.dateCol])}</td>
+                <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                  <div>{fmtDate(r.updated_at ?? r.created_at)}</div>
+                  {r.updated_at && <span className="text-[10px] font-medium text-brand">Updated</span>}
+                </td>
                 <td className="flex gap-3 px-4 py-3"><Link href={`${c.base}/${r.id}`} aria-label="View"><FileText size={16} /></Link>
                   {!cancelled && <Link href={`${c.base}/${r.id}/edit`} aria-label="Edit" title="Edit"><Pencil size={16} /></Link>}
                   {!cancelled && <ActionButton action={cancelDoc} fields={{ kind, id: r.id }} confirm={`Cancel ${r[c.ref]}? Stock will be reversed.`} label="Cancel"><XCircle size={16} /></ActionButton>}</td></tr>)})}
-              {!rows.length && <Empty cols={9} />}</tbody></table>
+              {!rows.length && <Empty cols={10} />}</tbody></table>
         </div>
         <Pager page={pg} total={count ?? 0} size={size} params={{ q: sp.q, status: sp.status, size: size !== PAGE ? String(size) : undefined }} />
       </div>

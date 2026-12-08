@@ -3,26 +3,30 @@ import { useState } from 'react'
 import { Smartphone, Banknote, Wallet } from 'lucide-react'
 import { money } from '@/lib/utils'
 
-type FlowPeriod = 'today' | 'weekly' | 'monthly'
+type FlowPeriod = 'today' | 'yesterday' | 'weekly' | 'monthly'
 type FlowBucket = { upi: number; cash: number }
-
-const OPTIONS: { key: FlowPeriod; label: string; hint: string }[] = [
-  { key: 'today', label: 'Today', hint: 'Today' },
-  { key: 'weekly', label: 'Weekly', hint: 'This week (Mon–Today)' },
-  { key: 'monthly', label: 'Monthly', hint: 'This month' },
-]
 
 export default function PaymentFlowCard({
   data,
+  todayLabel,
+  yesterdayLabel,
 }: {
   data: Record<FlowPeriod, FlowBucket>
+  todayLabel: string
+  yesterdayLabel: string
 }) {
   const [period, setPeriod] = useState<FlowPeriod>('today')
+  const options: { key: FlowPeriod; label: string; hint: string }[] = [
+    { key: 'today', label: 'Today', hint: `Today (${todayLabel})` },
+    { key: 'yesterday', label: 'Yesterday', hint: `Yesterday (${yesterdayLabel})` },
+    { key: 'weekly', label: 'Weekly', hint: 'This week (Mon–Today)' },
+    { key: 'monthly', label: 'Monthly', hint: 'This month' },
+  ]
   const cur = data[period]
   const total = cur.upi + cur.cash
   const upiPct = total > 0 ? Math.round((cur.upi / total) * 100) : 0
   const cashPct = total > 0 ? 100 - upiPct : 0
-  const activeHint = OPTIONS.find((o) => o.key === period)?.hint ?? ''
+  const activeHint = options.find((o) => o.key === period)?.hint ?? ''
 
   return (
     <div className="card p-4 sm:p-5">
@@ -32,7 +36,7 @@ export default function PaymentFlowCard({
           <p className="text-xs text-slate-500 dark:text-slate-400">Sales collections · {activeHint}</p>
         </div>
         <div className="flex flex-wrap gap-1 rounded-lg border p-1 text-xs sm:text-sm" role="tablist" aria-label="Payment flow period">
-          {OPTIONS.map((o) => (
+          {options.map((o) => (
             <button
               key={o.key}
               type="button"
