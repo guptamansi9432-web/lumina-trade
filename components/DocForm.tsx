@@ -4,9 +4,10 @@ import Link from 'next/link'
 import { Plus, Trash2 } from 'lucide-react'
 import { money, normPhone } from '@/lib/utils'
 import { DOC, type Kind } from '@/lib/docs'
+import ProductSelect, { type SelectableProduct } from '@/components/ProductSelect'
 
 type Party = { id: string; name: string; mobile?: string | null; advance_balance?: number | null }
-type Product = { id: string; name: string; sku: string; unit: string; selling_price: number; purchase_price: number; current_stock: number }
+type Product = SelectableProduct
 type Row = { k: number; product_id: string; qty: string; price: string }
 type Act = (s: any, f: FormData) => Promise<{ error?: string } | undefined>
 export type DocInitial = {
@@ -168,8 +169,7 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
             <div key={r.k} className="grid grid-cols-2 gap-2 rounded-lg border p-3 md:grid-cols-12 md:items-start md:border-0 md:p-0">
               <div className="col-span-2 md:col-span-5">
                 <label className="label md:hidden">Product</label>
-                <select className="input" value={r.product_id} onChange={(e) => pick(r.k, e.target.value)}>
-                  <option value="">Select product…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}){sale ? ` — ${p.current_stock} ${p.unit}` : ''}</option>)}</select>
+                <ProductSelect products={products} value={r.product_id} sale={sale} onChange={(id) => pick(r.k, id)} />
                 {over(r) && <div className="mt-1 text-xs text-red-600 dark:text-red-400">Exceeds available stock</div>}
               </div>
               <div className="col-span-1 md:col-span-2">
