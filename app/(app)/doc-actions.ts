@@ -1,12 +1,11 @@
 'use server'
-import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
 import { TZ } from '@/lib/utils'
 
-type R = { error?: string; message?: string } | undefined
+type R = { error?: string; message?: string; redirectTo?: string } | undefined
 const METHODS = ['cash', 'upi', 'bank_transfer', 'card', 'other'] as const
 const baseSchema = z.object({
   id: z.string().uuid().optional(),
@@ -70,8 +69,8 @@ async function run(kind: Kind, fd: FormData): Promise<R> {
     id = res.data; error = res.error
   }
   if (error) return { error: error.message }
-  revalidatePath(c.base); revalidatePath(kind === 'sale' ? '/customers' : '/suppliers'); revalidatePath('/stock'); revalidatePath('/dashboard'); revalidatePath('/history'); revalidatePath('/reports')
-  redirect(`${c.base}/${id}`)
+  revalidatePath(c.base)
+  return { redirectTo: `${c.base}/${id}` }
 }
 
 async function runUpdate(kind: Kind, fd: FormData): Promise<R> {
@@ -112,8 +111,8 @@ async function runUpdate(kind: Kind, fd: FormData): Promise<R> {
     error = res.error
   }
   if (error) return { error: error.message }
-  revalidatePath(c.base); revalidatePath(`${c.base}/${d.id}`); revalidatePath(kind === 'sale' ? '/customers' : '/suppliers'); revalidatePath('/stock'); revalidatePath('/dashboard'); revalidatePath('/history'); revalidatePath('/reports')
-  redirect(`${c.base}/${d.id}`)
+  revalidatePath(c.base); revalidatePath(`${c.base}/${d.id}`)
+  return { redirectTo: `${c.base}/${d.id}` }
 }
 
 export async function createSale(_: R, fd: FormData) { return run('sale', fd) }
@@ -126,7 +125,7 @@ export async function cancelDoc(_: R, fd: FormData): Promise<R> {
   const kind = kindOf(fd); if (!kind) return { error: 'Invalid request' }
   const { error } = await (await createClient()).rpc(DOC[kind].cancelRpc as any, { p_id: String(fd.get('id')) })
   if (error) return { error: error.message }
-  revalidatePath(DOC[kind].base); revalidatePath(kind === 'sale' ? '/customers' : '/suppliers'); revalidatePath('/stock'); revalidatePath('/dashboard')
+  revalidatePath(DOC[kind].base); revalidatePath(kind === 'sale' ? '/customers' : '/suppliers'); if (kind === 'sale') revalidatePath('/other-stock'); revalidatePath('/stock'); revalidatePath('/dashboard')
 }
 export async function recordPayment(_: R, fd: FormData): Promise<R> {
   const kind = kindOf(fd); if (!kind) return { error: 'Invalid request' }

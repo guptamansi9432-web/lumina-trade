@@ -42,7 +42,7 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
               <div key={r.id} className={`space-y-2.5 p-4 ${cancelled ? 'opacity-60' : ''}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <Link href={`${c.base}/${r.id}`} className="font-mono text-sm font-semibold text-brand">{r[c.ref]}</Link>
+                    <Link href={`${c.base}/${r.id}`} prefetch={false} className="font-mono text-sm font-semibold text-brand">{r[c.ref]}</Link>
                     <div className="text-sm font-medium">{r[c.partyTable]?.name ?? (kind === 'sale' ? 'Walk-in' : '—')}</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
                       {c.noun} Date: {fmtDate(r[c.dateCol])} · {num(qtyTotal)} items
@@ -59,8 +59,8 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
                   <div><div className="text-slate-500 dark:text-slate-400">Due</div><div className="font-semibold">{money(out)}</div></div>
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-1">
-                  <Link href={`${c.base}/${r.id}`} className="btn-outline px-2.5 py-1.5 text-xs"><FileText size={14} />View</Link>
-                  {!cancelled && <Link href={`${c.base}/${r.id}/edit`} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>}
+                  <Link href={`${c.base}/${r.id}`} prefetch={false} className="btn-outline px-2.5 py-1.5 text-xs"><FileText size={14} />View</Link>
+                  {!cancelled && <Link href={`${c.base}/${r.id}/edit`} prefetch={false} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>}
                   {!cancelled && <ActionButton action={cancelDoc} fields={{ kind, id: r.id }} confirm={`Cancel ${r[c.ref]}? Stock will be reversed.`} label="Cancel" className="btn-outline px-2.5 py-1.5 text-xs text-red-700 dark:text-red-400"><XCircle size={14} />Cancel</ActionButton>}
                 </div>
               </div>
@@ -74,7 +74,7 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
             <tbody>{rows.map((r) => {
               const cancelled = r.status === 'cancelled', out = cancelled ? 0 : r.total - r.paid_amount
               return (<tr key={r.id} className={`border-t ${cancelled ? 'text-slate-400 dark:text-slate-500' : ''}`}>
-                <td className="px-4 py-3 font-mono"><Link href={`${c.base}/${r.id}`} className="text-brand">{r[c.ref]}</Link></td>
+                <td className="px-4 py-3 font-mono"><Link href={`${c.base}/${r.id}`} prefetch={false} className="text-brand">{r[c.ref]}</Link></td>
                 <td className="px-4 py-3">{r[c.partyTable]?.name ?? (kind === 'sale' ? 'Walk-in' : '—')}</td>
                 <td className="px-4 py-3 text-right">{num(r[c.itemsTable].reduce((s: number, i: any) => s + Number(i.quantity), 0))}</td>
                 <td className="px-4 py-3 text-right">{money(r.total)}</td><td className="px-4 py-3 text-right">{money(r.paid_amount)}</td>
@@ -85,8 +85,8 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
                   <div>{fmtDate(r.updated_at ?? r.created_at)}</div>
                   {r.updated_at && <span className="text-[10px] font-medium text-brand">Updated</span>}
                 </td>
-                <td className="flex gap-3 px-4 py-3"><Link href={`${c.base}/${r.id}`} aria-label="View"><FileText size={16} /></Link>
-                  {!cancelled && <Link href={`${c.base}/${r.id}/edit`} aria-label="Edit" title="Edit"><Pencil size={16} /></Link>}
+                <td className="flex gap-3 px-4 py-3"><Link href={`${c.base}/${r.id}`} prefetch={false} aria-label="View"><FileText size={16} /></Link>
+                  {!cancelled && <Link href={`${c.base}/${r.id}/edit`} prefetch={false} aria-label="Edit" title="Edit"><Pencil size={16} /></Link>}
                   {!cancelled && <ActionButton action={cancelDoc} fields={{ kind, id: r.id }} confirm={`Cancel ${r[c.ref]}? Stock will be reversed.`} label="Cancel"><XCircle size={16} /></ActionButton>}</td></tr>)})}
               {!rows.length && <Empty cols={10} />}</tbody></table>
         </div>

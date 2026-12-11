@@ -20,10 +20,15 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
   if (q) query = query.or(`name.ilike.%${q.replace(/[%,]/g, '')}%,sku.ilike.%${q.replace(/[%,]/g, '')}%`)
   if (category) query = query.eq('category_id', category)
   if (status) query = query.eq('stock_status', status)
-  const [{ data: products, count }, { data: cats }] = await Promise.all([
+  const [{ data: products, count }, { data: cats }, { data: otherRows }] = await Promise.all([
     query.range((pg - 1) * size, pg * size - 1),
     supabase.from('categories').select('id, name, products(count)').order('name'),
+    supabase.from('other_stock').select('product_id, remaining_qty').eq('status', 'active').gt('remaining_qty', 0),
   ])
+  const otherQtyByProd: Record<string, number> = {}
+  ;(otherRows ?? []).forEach((r) => {
+    otherQtyByProd[r.product_id] = (otherQtyByProd[r.product_id] ?? 0) + Number(r.remaining_qty ?? 0)
+  })
   const categoryList = (cats ?? []).map((c: any) => ({
     id: c.id as string,
     name: c.name as string,
@@ -62,7 +67,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
               <div key={p.id} className="space-y-2.5 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <Link href={withReturn(`/stock/${p.id}`)} className="font-semibold hover:text-brand">{p.name}</Link>
+                    <Link href={withReturn(`/stock/${p.id}`)} prefetch={false} className="font-semibold hover:text-brand">{p.name}</Link>
                     <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       <span className="font-mono">{p.sku}</span> · {p.categories?.name ?? 'Uncategorized'}
                     </div>
@@ -72,11 +77,11 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
                 <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2.5 text-xs dark:bg-slate-800/60">
                   <div><div className="text-slate-500 dark:text-slate-400">Buy</div><div className="font-semibold">{money(p.purchase_price)}</div></div>
                   <div><div className="text-slate-500 dark:text-slate-400">Sell</div><div className="font-semibold">{money(p.selling_price)}</div></div>
-                  <div><div className="text-slate-500 dark:text-slate-400">Stock</div><div className="font-semibold">{num(p.current_stock)} {p.unit}</div></div>
+                  <div><div className="text-slate-500 dark:text-slate-400">Stock</div><div className="font-semibold">{num(p.current_stock)} {p.unit}{otherQtyByProd[p.id] ? <span className="ml-1 text-[11px] font-normal text-amber-700 dark:text-amber-300">({num(otherQtyByProd[p.id])} Other)</span> : null}</div></div>
                 </div>
                 <div className="flex items-center justify-end gap-2">
-                  <Link href={withReturn(`/stock/${p.id}`)} className="btn-outline px-2.5 py-1.5 text-xs"><Eye size={14} />View</Link>
-                  <Link href={withReturn(`/stock/${p.id}/edit`)} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>
+                  <Link href={withReturn(`/stock/${p.id}`)} prefetch={false} className="btn-outline px-2.5 py-1.5 text-xs"><Eye size={14} />View</Link>
+                  <Link href={withReturn(`/stock/${p.id}/edit`)} prefetch={false} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>
                 </div>
               </div>
             )
@@ -87,12 +92,12 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
           <table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>
             {['Product Name', 'SKU / Code', 'Category', 'Purchase', 'Selling', 'Available', 'Status', 'Actions'].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr></thead>
             <tbody>{products?.map((p) => { const [label, cls] = badge[p.stock_status as keyof typeof badge]; return (
-              <tr key={p.id} className="border-t"><td className="px-4 py-3 font-medium"><Link href={withReturn(`/stock/${p.id}`)}>{p.name}</Link></td>
+              <tr key={p.id} className="border-t"><td className="px-4 py-3 font-medium"><Link href={withReturn(`/stock/${p.id}`)} prefetch={false}>{p.name}</Link></td>
                 <td className="px-4 py-3 font-mono text-xs">{p.sku}</td><td className="px-4 py-3">{p.categories?.name ?? '—'}</td>
                 <td className="px-4 py-3">{money(p.purchase_price)}</td><td className="px-4 py-3">{money(p.selling_price)}</td>
-                <td className="px-4 py-3">{num(p.current_stock)} {p.unit}</td>
+                <td className="px-4 py-3">{num(p.current_stock)} {p.unit}{otherQtyByProd[p.id] ? <span className="ml-1.5 badge bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">{num(otherQtyByProd[p.id])} Other</span> : null}</td>
                 <td className="px-4 py-3"><span className={`badge ${cls}`}>{label}</span></td>
-                <td className="flex gap-3 px-4 py-3"><Link href={withReturn(`/stock/${p.id}`)} aria-label="View"><Eye size={16} /></Link><Link href={withReturn(`/stock/${p.id}/edit`)} aria-label="Edit"><Pencil size={16} /></Link></td></tr>) })}
+                <td className="flex gap-3 px-4 py-3"><Link href={withReturn(`/stock/${p.id}`)} prefetch={false} aria-label="View"><Eye size={16} /></Link><Link href={withReturn(`/stock/${p.id}/edit`)} prefetch={false} aria-label="Edit"><Pencil size={16} /></Link></td></tr>) })}
               {!products?.length && <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-400 dark:text-slate-500">No products found</td></tr>}
             </tbody></table>
         </div>

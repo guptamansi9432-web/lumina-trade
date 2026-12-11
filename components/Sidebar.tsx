@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Archive, Receipt, ShoppingCart, History, FileText, User, LogOut, Lightbulb, Users, Truck, BarChart3 } from 'lucide-react'
+import { LayoutDashboard, Archive, Receipt, ShoppingCart, Layers, History, FileText, User, LogOut, Lightbulb, Users, Truck, BarChart3 } from 'lucide-react'
 import { logout } from '@/app/(auth)/actions'
 
 export const NAV_ITEMS = [
@@ -9,6 +9,7 @@ export const NAV_ITEMS = [
   { href: '/stock', label: 'Stock Management', icon: Archive },
   { href: '/sales', label: 'Sales', icon: Receipt },
   { href: '/purchases', label: 'Purchases', icon: ShoppingCart },
+  { href: '/other-stock', label: 'Other Stock', icon: Layers },
   { href: '/history', label: 'History', icon: History },
   { href: '/expenses', label: 'Expenses', icon: FileText },
   { href: '/customers', label: 'Customers', icon: Users },
@@ -29,7 +30,7 @@ export default function Sidebar() {
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = path === href || path.startsWith(href + '/')
           return (
-            <Link key={href} href={href}
+            <Link key={href} href={href} prefetch={false}
               className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${active ? 'bg-brand-soft text-brand' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
               <Icon size={18} />{label}
             </Link>

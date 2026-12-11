@@ -1,6 +1,7 @@
 'use client'
 import { useActionState, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Plus, Trash2 } from 'lucide-react'
 import { money, normPhone, todayStr } from '@/lib/utils'
 import { DOC, type Kind } from '@/lib/docs'
@@ -9,7 +10,7 @@ import ProductSelect, { type SelectableProduct } from '@/components/ProductSelec
 type Party = { id: string; name: string; mobile?: string | null; advance_balance?: number | null }
 type Product = SelectableProduct
 type Row = { k: number; product_id: string; qty: string; price: string }
-type Act = (s: any, f: FormData) => Promise<{ error?: string } | undefined>
+type Act = (s: any, f: FormData) => Promise<{ error?: string; redirectTo?: string } | undefined>
 export type DocInitial = {
   id: string
   party_id: string | null
@@ -32,9 +33,17 @@ let seq = 100
 export default function DocForm({ kind, parties, products, taxEnabled, taxRate, canEditPrice, initial, action }:
   { kind: Kind; parties: Party[]; products: Product[]; taxEnabled: boolean; taxRate: number; canEditPrice: boolean; initial?: DocInitial; action: Act }) {
   const sale = kind === 'sale', c = DOC[kind]
+  const router = useRouter()
   const [state, formAction, pending] = useActionState(action, undefined)
+  const [redirecting, setRedirecting] = useState(false)
   const [key, setKey] = useState('')
   useEffect(() => setKey(crypto.randomUUID()), [])
+  useEffect(() => {
+    if (state?.redirectTo) {
+      setRedirecting(true)
+      router.push(state.redirectTo)
+    }
+  }, [state, router])
 
   const oldAdvUsed = sale ? Number(initial?.advance_used ?? 0) : 0
   const oldAdvAdded = sale ? Number(initial?.advance_added ?? 0) : 0
@@ -273,8 +282,8 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
       </div>
       {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
       <div className="flex gap-2">
-        <button className="btn" disabled={pending || (!initial && !key)}>
-          {pending ? 'Saving…' : initial ? (sale ? 'Update Sale' : 'Update Purchase') : (sale ? 'Save Sale' : 'Save Purchase')}
+        <button className="btn" disabled={pending || redirecting || (!initial && !key)}>
+          {pending ? 'Saving…' : redirecting ? 'Opening…' : initial ? (sale ? 'Update Sale' : 'Update Purchase') : (sale ? 'Save Sale' : 'Save Purchase')}
         </button>
         <Link href={initial ? `${c.base}/${initial.id}` : c.base} className="btn-outline">Cancel</Link>
       </div>

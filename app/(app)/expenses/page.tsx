@@ -31,7 +31,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
           <div key={e.id} className="space-y-2 p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <Link href={`/expenses/${e.id}`} className="font-semibold text-brand">{e.name}</Link>
+                <Link href={`/expenses/${e.id}`} prefetch={false} className="font-semibold text-brand">{e.name}</Link>
                 <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{e.expense_date} · {String(e.expense_time).slice(0, 5)}</div>
               </div>
               <div className="text-right">
@@ -40,7 +40,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
               </div>
             </div>
             <div className="flex items-center justify-end gap-2">
-              <Link href={`/expenses/${e.id}/edit`} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>
+              <Link href={`/expenses/${e.id}/edit`} prefetch={false} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>
               <ActionButton action={cancelExpense} fields={{ id: e.id }} confirm="Cancel this expense?" label="Delete" className="btn-outline px-2.5 py-1.5 text-xs text-red-700 dark:text-red-400"><Trash2 size={14} />Delete</ActionButton>
             </div>
           </div>
@@ -48,10 +48,10 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
         {!data?.length && <div className="px-4 py-10 text-center text-sm text-slate-400 dark:text-slate-500">Nothing found</div>}
       </div>
       <div className="hidden overflow-x-auto md:block"><table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr><Th>Expense Name</Th><Th>Category</Th><Th right>Amount</Th><Th>Date & Time</Th><Th>Actions</Th></tr></thead>
-        <tbody>{data?.map((e: any) => <tr key={e.id} className="border-t"><td className="px-4 py-3"><Link href={`/expenses/${e.id}`} className="font-medium text-brand">{e.name}</Link></td>
+        <tbody>{data?.map((e: any) => <tr key={e.id} className="border-t"><td className="px-4 py-3"><Link href={`/expenses/${e.id}`} prefetch={false} className="font-medium text-brand">{e.name}</Link></td>
           <td className="px-4 py-3"><span className="badge bg-slate-100 dark:bg-slate-800 dark:text-slate-200">{e.expense_categories?.name ?? '—'}</span></td><td className="px-4 py-3 text-right">{money(e.amount)}</td>
           <td className="px-4 py-3">{e.expense_date} · {String(e.expense_time).slice(0, 5)}</td>
-          <td className="flex gap-3 px-4 py-3"><Link href={`/expenses/${e.id}/edit`} aria-label="Edit"><Pencil size={16} /></Link>
+          <td className="flex gap-3 px-4 py-3"><Link href={`/expenses/${e.id}/edit`} prefetch={false} aria-label="Edit"><Pencil size={16} /></Link>
             <ActionButton action={cancelExpense} fields={{ id: e.id }} confirm="Cancel this expense?" label="Delete"><Trash2 size={16} /></ActionButton></td></tr>)}{!data?.length && <Empty cols={5} />}</tbody></table></div>
       <Pager page={pg} total={count ?? 0} size={size} params={sp} /></div></div>)
 }

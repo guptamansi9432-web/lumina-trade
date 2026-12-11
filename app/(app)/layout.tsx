@@ -1,17 +1,22 @@
+import { Suspense } from 'react'
 import AppShell from '@/components/AppShell'
-import { createClient, getAuthClaims } from '@/lib/supabase/server'
+import HeaderProfile from '@/components/HeaderProfile'
+import { getAuthClaims } from '@/lib/supabase/server'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const claims = await getAuthClaims()
-  const supabase = await createClient()
-  const { data: profile } = claims
-    ? await supabase.from('profiles').select('full_name, role, avatar_url').eq('id', claims.sub).single()
-    : { data: null }
+  const fallback = (
+    <div className="text-right text-sm">
+      <div className="max-w-[125px] truncate font-semibold sm:max-w-none">{claims?.email ?? 'Account'}</div>
+    </div>
+  )
   return (
     <AppShell
-      name={profile?.full_name ?? claims?.email ?? 'Account'}
-      role={profile?.role}
-      avatarUrl={profile?.avatar_url}
+      userSlot={
+        <Suspense fallback={fallback}>
+          <HeaderProfile userId={claims?.sub} fallbackEmail={claims?.email} />
+        </Suspense>
+      }
     >
       {children}
     </AppShell>

@@ -49,8 +49,8 @@ export async function PartyList({ kind, sp }: { kind: PartyKind; sp: { q?: strin
               </div>
             </div>
             <div className="flex items-center justify-end gap-2">
-              <Link href={`${c.base}/${p.id}`} className="btn-outline px-2.5 py-1.5 text-xs"><Eye size={14} />View</Link>
-              <Link href={`${c.base}/${p.id}/edit`} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>
+              <Link href={`${c.base}/${p.id}`} prefetch={false} className="btn-outline px-2.5 py-1.5 text-xs"><Eye size={14} />View</Link>
+              <Link href={`${c.base}/${p.id}/edit`} prefetch={false} className="btn-outline px-2.5 py-1.5 text-xs"><Pencil size={14} />Edit</Link>
               <ActionButton action={deleteParty} fields={{ kind, id: p.id }} confirm={`Delete ${p.name}?`} label="Delete" className="btn-outline px-2.5 py-1.5 text-xs text-red-700 dark:text-red-400"><Trash2 size={14} />Delete</ActionButton>
             </div>
           </div>
@@ -61,7 +61,7 @@ export async function PartyList({ kind, sp }: { kind: PartyKind; sp: { q?: strin
         <tbody>{data?.map((p) => <tr key={p.id} className="border-t"><td className="px-4 py-3 font-medium">{p.name}</td><td className="px-4 py-3">{p.mobile ?? '—'}</td><td className="px-4 py-3">{p.email ?? '—'}</td>
           {kind === 'customers' && <td className="px-4 py-3 text-right font-medium text-emerald-700 dark:text-emerald-400">{money(p.advance_balance ?? 0)}</td>}
           <td className="px-4 py-3 text-right">{money(out[p.id] ?? 0)}</td>
-          <td className="flex gap-3 px-4 py-3"><Link href={`${c.base}/${p.id}`} aria-label="View"><Eye size={16} /></Link><Link href={`${c.base}/${p.id}/edit`} aria-label="Edit"><Pencil size={16} /></Link>
+          <td className="flex gap-3 px-4 py-3"><Link href={`${c.base}/${p.id}`} prefetch={false} aria-label="View"><Eye size={16} /></Link><Link href={`${c.base}/${p.id}/edit`} prefetch={false} aria-label="Edit"><Pencil size={16} /></Link>
             <ActionButton action={deleteParty} fields={{ kind, id: p.id }} confirm={`Delete ${p.name}?`} label="Delete"><Trash2 size={16} /></ActionButton></td></tr>)}
           {!data?.length && <Empty cols={kind === 'customers' ? 6 : 5} />}</tbody></table></div>
       <Pager page={pg} total={count ?? 0} size={size} params={{ q: sp.q, size: size !== PAGE ? String(size) : undefined }} /></div></div>)

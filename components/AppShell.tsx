@@ -15,14 +15,10 @@ const TABS = [
 ] as const
 
 export default function AppShell({
-  name,
-  role,
-  avatarUrl,
+  userSlot,
   children,
 }: {
-  name: string
-  role?: string | null
-  avatarUrl?: string | null
+  userSlot: React.ReactNode
   children: React.ReactNode
 }) {
   const path = usePathname()
@@ -48,18 +44,14 @@ export default function AppShell({
             >
               <Menu size={20} />
             </button>
-            <Link href="/dashboard" className="flex items-center gap-2">
+            <Link href="/dashboard" prefetch={false} className="flex items-center gap-2">
               <div className="rounded-lg bg-[#4c0bb0] p-1.5 text-white"><Lightbulb size={16} /></div>
               <span className="font-bold tracking-tight">Apna Mart</span>
             </Link>
           </div>
           <div className="flex items-center gap-2.5 sm:gap-3">
             <ThemeToggle />
-            <div className="text-right text-sm">
-              <div className="max-w-[125px] truncate font-semibold sm:max-w-none">{name}</div>
-              {role && <div className="text-xs capitalize text-slate-500 dark:text-slate-400">{role}</div>}
-            </div>
-            {avatarUrl && <img src={avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />}
+            {userSlot}
           </div>
         </header>
         <div className="p-4 pb-24 md:p-8">{children}</div>
@@ -98,6 +90,7 @@ export default function AppShell({
                   <Link
                     key={href}
                     href={href}
+                    prefetch={false}
                     className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${active ? 'bg-brand-soft text-brand' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}
                   >
                     <Icon size={18} />{label}
@@ -124,6 +117,7 @@ export default function AppShell({
             <Link
               key={href}
               href={href}
+              prefetch={false}
               className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium ${active ? 'text-brand' : 'text-slate-500 dark:text-slate-400'}`}
             >
               <Icon size={19} />
