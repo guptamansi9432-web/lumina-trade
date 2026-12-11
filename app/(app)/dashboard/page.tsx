@@ -44,7 +44,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]
   return (
     <div className="space-y-4 sm:space-y-6">
-      <h1 className="text-2xl font-bold">Dashboard</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <Link href="/sales/new" prefetch={false} className="btn">+ New Sale</Link>
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {cards.map(([k, v, sub]) => (
           <div key={k} className="card p-4 sm:p-5">
