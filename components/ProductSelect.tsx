@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCatalog } from './useCatalog'
 import { Search, X } from 'lucide-react'
 import { money, num } from '@/lib/utils'
 
@@ -16,15 +17,17 @@ export type SelectableProduct = {
 const fmtLabel = (p: SelectableProduct) => `${p.name} (${p.sku})`
 
 export default function ProductSelect({
-  products,
+  products, remote = false, suggestion,
   value,
   sale,
   onChange,
 }: {
+  remote?: boolean
+  suggestion?: string
   products: SelectableProduct[]
   value: string
   sale: boolean
-  onChange: (productId: string) => void
+  onChange: (productId: string, product?: SelectableProduct) => void
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const selected = useMemo(() => products.find((p) => p.id === value) ?? null, [products, value])
@@ -49,7 +52,8 @@ export default function ProductSelect({
     return () => document.removeEventListener('pointerdown', onDocDown)
   }, [selected])
 
-  const filtered = useMemo(() => {
+  const catalog = useCatalog(editing ? query : '', null, remote && open)
+  const local = useMemo(() => {
     const q = editing ? query.trim().toLowerCase() : ''
     if (!q) return products.slice(0, 50)
     const words = q.split(/\s+/).filter(Boolean)
@@ -75,11 +79,12 @@ export default function ProductSelect({
     setHi(0)
   }, [query, open])
 
+  const filtered = remote ? catalog.rows : local
   const pickItem = (p: SelectableProduct) => {
     setOpen(false)
     setEditing(false)
     setQuery(fmtLabel(p))
-    onChange(p.id)
+    onChange(p.id,p)
   }
 
   const clearItem = () => {
@@ -103,6 +108,12 @@ export default function ProductSelect({
           onFocus={(e) => {
             setOpen(true)
             if (selected) e.currentTarget.select()
+            else if (suggestion) {
+              setEditing(true)
+              setQuery(suggestion)
+              const input = e.currentTarget
+              requestAnimationFrame(() => input.select())
+            }
           }}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -117,9 +128,9 @@ export default function ProductSelect({
             } else if (e.key === 'ArrowUp') {
               e.preventDefault()
               setHi((i) => Math.max(i - 1, 0))
-            } else if (e.key === 'Enter' && open && filtered[hi]) {
+            } else if (e.key === 'Enter' && open) {
               e.preventDefault()
-              pickItem(filtered[hi])
+              if (filtered[hi]) pickItem(filtered[hi])
             } else if (e.key === 'Escape') {
               setOpen(false)
               setEditing(false)
@@ -185,7 +196,7 @@ export default function ProductSelect({
             })
           ) : (
             <div className="px-3 py-3 text-center text-xs text-slate-500 dark:text-slate-400">
-              No matching products found
+              {catalog.busy ? 'Searching…' : catalog.error ? 'Search unavailable' : 'No matching products found'}
             </div>
           )}
         </div>

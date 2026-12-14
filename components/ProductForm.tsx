@@ -1,5 +1,6 @@
 'use client'
 import { useActionState, useMemo, useState } from 'react'
+import ProductPhoto from './ProductPhoto'
 import Link from 'next/link'
 import { saveProduct } from '@/app/(app)/stock/actions'
 import { PRODUCT_UNITS } from '@/lib/units'
@@ -176,6 +177,9 @@ export default function ProductForm({ product, categories, existingProducts = []
           <input name="stock_reason" placeholder="e.g. Physical count, restock, or damaged units" className="input" />
         </div>
       )}
+      <label className="block"><span className="label">Barcode (optional)</span>
+        <input name="barcode" className="input" maxLength={80} defaultValue={product?.barcode ?? ''} placeholder="Scan or type a barcode" onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} /></label>
+      <ProductPhoto initial={product?.image_url} />
       <div><label className="label">Description</label>
         <textarea name="description" defaultValue={product?.description ?? ''} className="input" rows={3} /></div>
       {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}

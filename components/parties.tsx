@@ -1,7 +1,8 @@
+import Statement from './Statement'
 import Link from 'next/link'
 import { Eye, Pencil, Trash2, Plus } from 'lucide-react'
 import { notFound } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, readAll, requireResults } from '@/lib/supabase/server'
 import { PARTY, type PartyKind } from '@/lib/docs'
 import { money, fmtDate, PAGE, pageSize, clean } from '@/lib/utils'
 import { Pager, StatusBadge, Th, Empty } from '@/components/ui'
@@ -14,9 +15,9 @@ export async function PartyList({ kind, sp }: { kind: PartyKind; sp: { q?: strin
   const c = PARTY[kind], pg = Math.max(Number(sp.page ?? 1), 1), size = pageSize(sp.size), supabase = await createClient()
   let q = supabase.from(kind).select('*', { count: 'exact' }).is('deleted_at', null).order('name')
   if (sp.q) { const s = clean(sp.q); q = q.or(`name.ilike.%${s}%,mobile.ilike.%${s}%,email.ilike.%${s}%`) }
-  const { data, count } = await q.range((pg - 1) * size, pg * size - 1)
+  const { data, count } = await q.range((pg - 1) * size, pg * size - 1).throwOnError()
   const ids = (data ?? []).map((p) => p.id)
-  const { data: docs } = ids.length ? await supabase.from(c.docTable).select(`${c.fk}, total, paid_amount`).eq('status', 'completed').in(c.fk, ids) : { data: [] }
+  const { data: docs } = ids.length ? await readAll(supabase.from(c.docTable).select(`${c.fk}, total, paid_amount`, { count: 'exact' }).eq('status', 'completed').in(c.fk, ids).order('id')) : { data: [] }
   const out: Record<string, number> = {}
   ;(docs as any[] ?? []).forEach((d) => { out[d[c.fk]] = (out[d[c.fk]] ?? 0) + Number(d.total) - Number(d.paid_amount) })
   return (<div className="space-y-4 sm:space-y-6">
@@ -68,14 +69,14 @@ export async function PartyList({ kind, sp }: { kind: PartyKind; sp: { q?: strin
 }
 export async function PartyDetail({ kind, id }: { kind: PartyKind; id: string }) {
   const c = PARTY[kind], supabase = await createClient()
-  const { data: p } = await supabase.from(kind).select('*').eq('id', id).is('deleted_at', null).maybeSingle()
+  const { data: p } = await supabase.from(kind).select('*').eq('id', id).is('deleted_at', null).maybeSingle().throwOnError()
   if (!p) notFound()
   const [{ data: docs }, { data: advs }] = await Promise.all([
-    supabase.from(c.docTable).select('*').eq(c.fk, id).order(c.dateCol, { ascending: false }),
+    readAll(supabase.from(c.docTable).select('*', { count: 'exact' }).eq(c.fk, id).order(c.dateCol, { ascending: false }).order('id')),
     kind === 'customers'
       ? supabase.from('customer_advances').select('*, sales(invoice_no)').eq('customer_id', id).order('created_at', { ascending: false })
       : Promise.resolve({ data: [] as any[] }),
-  ])
+  ]).then(requireResults)
   const rows: any[] = docs ?? [], out = rows.filter((r) => r.status === 'completed').reduce((s, r) => s + r.total - r.paid_amount, 0)
   const advRows: any[] = advs ?? []
   return (<div className="space-y-6"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><Link href={c.base} className="text-sm text-brand">← Back</Link><h1 className="text-2xl font-bold">{p.name}</h1>
@@ -89,6 +90,7 @@ export async function PartyDetail({ kind, id }: { kind: PartyKind; id: string })
       )}
       <div className="card px-5 py-3 sm:text-right"><div className="text-xs text-slate-500 dark:text-slate-400">Outstanding</div><div className="text-2xl font-bold">{money(out)}</div></div>
     </div></div>
+    <Statement kind={kind} id={id} name={p.name} mobile={p.mobile} />
     {kind === 'customers' && <AdvanceForm customerId={id} />}
     <div className="card overflow-hidden">
       <div className="divide-y md:hidden">
@@ -161,7 +163,7 @@ export async function PartyDetail({ kind, id }: { kind: PartyKind; id: string })
     </div>)
 }
 export async function PartyEdit({ kind, id }: { kind: PartyKind; id: string }) {
-  const { data: p } = await (await createClient()).from(kind).select('*').eq('id', id).is('deleted_at', null).maybeSingle()
+  const { data: p } = await (await createClient()).from(kind).select('*').eq('id', id).is('deleted_at', null).maybeSingle().throwOnError()
   if (!p) notFound()
   return <div className="space-y-4"><h1 className="text-2xl font-bold">Edit {PARTY[kind].label}</h1><PartyForm kind={kind} party={p} /></div>
 }

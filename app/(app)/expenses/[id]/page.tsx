@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { money } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui'
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const { data: e } = await (await createClient()).from('expenses').select('*, expense_categories(name)').eq('id', (await params).id).maybeSingle()
+  const { data: e } = await (await createClient()).from('expenses').select('*, expense_categories(name)').eq('id', (await params).id).maybeSingle().throwOnError()
   if (!e) notFound()
   const f: [string, React.ReactNode][] = [['Name', e.name], ['Amount', money(e.amount)], ['Category', (e as any).expense_categories?.name ?? '—'], ['Date', e.expense_date], ['Time', String(e.expense_time).slice(0, 8)],
     ['Payment method', e.payment_method.replace('_', ' ')], ['Status', <StatusBadge key="s" s={e.status} />], ['Description', e.description ?? '—']]

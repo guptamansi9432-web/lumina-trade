@@ -5,9 +5,9 @@ import { money, num, fmtDate } from '@/lib/utils'
 import { TypeBadge } from '@/components/ui'
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, supabase = await createClient()
-  const { data: t } = await supabase.from('transaction_history').select('*').eq('id', id).maybeSingle()
+  const { data: t } = await supabase.from('transaction_history').select('*').eq('id', id).maybeSingle().throwOnError()
   if (!t) notFound()
-  const { data: u } = await supabase.from('profiles').select('full_name').eq('id', t.created_by).maybeSingle()
+  const { data: u } = await supabase.from('profiles').select('full_name').eq('id', t.created_by).maybeSingle().throwOnError()
   const f: [string, React.ReactNode][] = [['Transaction ID', t.txn_no], ['Type', <TypeBadge key="t" t={t.type} />], ['Product / Entity', t.product_name ?? '—'],
     ['Quantity', t.quantity == null ? '—' : num(t.quantity)], ['Amount', money(t.amount)], ['Previous stock', t.previous_stock == null ? '—' : num(t.previous_stock)],
     ['Updated stock', t.updated_stock == null ? '—' : num(t.updated_stock)], ['Date & time', fmtDate(t.created_at)], ['Performed by', u?.full_name ?? '—'], ['Description', t.description ?? '—']]

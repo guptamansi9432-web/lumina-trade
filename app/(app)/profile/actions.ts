@@ -31,8 +31,8 @@ export async function changePassword(_: R, fd: FormData): Promise<R> {
 }
 export async function updateSettings(_: R, fd: FormData): Promise<R> {
   const supabase = await createClient(), { data: me } = await supabase.from('profiles').select('role').single()
-  if (me?.role === 'staff') return { error: 'Only owners and managers can change settings' }
-  const rate = Number(fd.get('tax_rate') || 0); if (rate < 0 || rate > 100) return { error: 'Tax rate must be 0–100' }
+  if (!me || !['owner', 'manager'].includes(me.role)) return { error: 'Only owners and managers can change settings' }
+  const rate = Number(fd.get('tax_rate') || 0); if (!Number.isFinite(rate) || rate < 0 || rate > 100) return { error: 'Tax rate must be 0–100' }
   const { error } = await supabase.from('profiles').update({ business_name: String(fd.get('business_name') || '') || null, tax_enabled: fd.get('tax_enabled') === 'on', tax_rate: rate, allow_negative_stock: fd.get('allow_negative_stock') === 'on' }).eq('id', (await supabase.auth.getUser()).data.user!.id)
   return error ? { error: error.message } : { message: 'Settings saved' }
 }

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Plus, FileText, Pencil, XCircle } from 'lucide-react'
+import { ScanLine, Plus, FileText, Pencil, XCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
 import { money, num, fmtDate, PAGE, pageSize, clean } from '@/lib/utils'
@@ -14,17 +14,20 @@ export default async function DocList({ kind, sp }: { kind: Kind; sp: { q?: stri
   else if (sp.status) query = query.eq('status', 'completed').eq('payment_status', sp.status)
   if (sp.q) {
     const s = clean(sp.q)
-    const { data: ps } = await supabase.from(c.partyTable).select('id').ilike('name', `%${s}%`)
+    const { data: ps } = await supabase.from(c.partyTable).select('id').ilike('name', `%${s}%`).throwOnError()
     const ids = (ps ?? []).map((p) => p.id)
     query = query.or(`${c.ref}.ilike.%${s}%${ids.length ? `,${c.partyFk}.in.(${ids.join(',')})` : ''}`)
   }
-  const { data, count } = await query.range((pg - 1) * size, pg * size - 1)
+  const { data, count } = await query.range((pg - 1) * size, pg * size - 1).throwOnError()
   const rows: any[] = data ?? []
   return (
     <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{c.title}</h1>
-        <Link href={`${c.base}/new`} className="btn w-full sm:w-auto"><Plus size={16} />{c.newLabel}</Link>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          {kind === 'purchase' && <Link href="/purchases/new#bill-upload" className="btn-outline flex-1 whitespace-nowrap"><ScanLine size={16} />Upload bill</Link>}
+          <Link href={`${c.base}/new`} className="btn flex-1 whitespace-nowrap"><Plus size={16} />{c.newLabel}</Link>
+        </div>
       </div>
       <form className="card flex flex-wrap items-center gap-3 p-4">
         <input name="q" defaultValue={sp.q} placeholder={`Search ${c.noun.toLowerCase()} # or ${c.partyLabel.toLowerCase()}…`} className="input w-full sm:max-w-sm" />

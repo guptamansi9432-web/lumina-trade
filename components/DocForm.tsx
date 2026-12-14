@@ -1,18 +1,24 @@
 'use client'
+import { cents, invoiceTotals } from '@/lib/invoice'
 import { useActionState, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2 } from 'lucide-react'
 import { money, normPhone, todayStr } from '@/lib/utils'
 import { DOC, type Kind } from '@/lib/docs'
+import { usePartyChoices } from './useCatalog'
+import { useUnsaved } from './useUnsaved'
+import BillUpload, { type BillDraft } from './BillUpload'
 import ProductSelect, { type SelectableProduct } from '@/components/ProductSelect'
 
-type Party = { id: string; name: string; mobile?: string | null; advance_balance?: number | null }
+type Party = { id: string; name: string; mobile?: string | null; advance_balance?: number }
 type Product = SelectableProduct
-type Row = { k: number; product_id: string; qty: string; price: string }
-type Act = (s: any, f: FormData) => Promise<{ error?: string; redirectTo?: string } | undefined>
+type Row = { k: number; product_id: string; qty: string; price: string; printed?: string; suggestion?: string; uncertain?: boolean }
+type Result = { error?: string; redirectTo?: string } | undefined
+type Act = (s: Result, f: FormData) => Promise<Result>
 export type DocInitial = {
   id: string
+  version: number
   party_id: string | null
   items: { product_id: string; quantity: number; unit_price: number }[]
   discount: number
@@ -28,9 +34,9 @@ export type DocInitial = {
   doc_date?: string
   notes: string | null
 }
-let seq = 100
 
-export default function DocForm({ kind, parties, products, taxEnabled, taxRate, canEditPrice, initial, action }:
+
+export default function DocForm({ kind, parties: initialParties, products: initialProducts, taxEnabled, taxRate, canEditPrice, initial, action }:
   { kind: Kind; parties: Party[]; products: Product[]; taxEnabled: boolean; taxRate: number; canEditPrice: boolean; initial?: DocInitial; action: Act }) {
   const sale = kind === 'sale', c = DOC[kind]
   const router = useRouter()
@@ -70,6 +76,37 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [docDate, setDocDate] = useState(initial?.doc_date ?? todayStr())
 
+  const [products,setProducts] = useState(initialProducts)
+  const choices = usePartyChoices(kind, initialParties, party, np?.mobile)
+  const parties = choices.rows
+  const [dirty,setDirty] = useState(false)
+  useUnsaved(dirty && !redirecting && !state?.redirectTo)
+
+  const [bill, setBill] = useState<BillDraft | null>(null)
+  const [billTax, setBillTax] = useState('')
+  function applyBill(draft: BillDraft) {
+    if (dirty && !confirm('Replace the current purchase draft with this bill?')) return
+    setBill(draft)
+    setParty(draft.supplierId)
+    choices.setQuery(draft.supplier)
+    setNp(null)
+    setDocDate(draft.date ?? '')
+    setNotes(draft.reference ? 'Bill #' + draft.reference : '')
+    setProducts(draft.products.filter((p): p is Product => !!p))
+    setRows(draft.items.map((item, i) => ({
+      k: i, product_id: draft.products[i]?.id ?? '', suggestion: item.name, printed: [item.code, item.name].filter(Boolean).join(' '),
+      qty: String(item.qty), price: String(item.price), uncertain: item.uncertain,
+    })))
+    setCharges(String(draft.charges))
+    setDiscount(String(draft.discount))
+    setBillTax(String(draft.tax))
+    setStatus('')
+    setPartial('')
+    setMethod(draft.method ?? '')
+    setDirty(true)
+    document.getElementById('purchase-review')?.scrollIntoView({ block: 'start' })
+  }
+
   const matchedByMobile = useMemo(() => {
     if (!sale || !np?.mobile) return null
     const target = normPhone(np.mobile)
@@ -85,7 +122,7 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
     if (!sale || !selectedParty) return 0
     const raw = Number(selectedParty.advance_balance ?? 0)
     if (initial && selectedParty.id === initial.party_id) {
-      return Math.max(raw + oldAdvUsed - oldAdvAdded, 0)
+      return cents(Math.max(raw + oldAdvUsed - oldAdvAdded, oldAdvUsed))
     }
     return Math.max(raw, 0)
   }, [sale, selectedParty, initial, oldAdvUsed, oldAdvAdded])
@@ -100,21 +137,21 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
 
   const byId = (id: string) => products.find((p) => p.id === id)
   const setRow = (k: number, patch: Partial<Row>) => setRows((r) => r.map((x) => (x.k === k ? { ...x, ...patch } : x)))
-  const pick = (k: number, id: string) => { const p = byId(id); setRow(k, { product_id: id, price: p ? String(sale ? p.selling_price : p.purchase_price) : '' }) }
-  const subtotal = rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.price) || 0), 0)
-  const disc = Math.min(Number(discount) || 0, subtotal)
-  const tax = taxEnabled
-    ? Math.round((subtotal - disc) * taxRate) / 100
-    : (initial && subtotal === Number(initial.subtotal) && disc === Number(initial.discount) ? Number(initial.tax) : 0)
-  const total = subtotal - disc + tax + (sale ? 0 : Number(charges) || 0)
-  const maxUseAdvance = sale ? Math.min(availableAdvance, total) : 0
-  const advUsed = sale ? Math.min(Math.max(Number(useAdvance) || 0, 0), maxUseAdvance) : 0
+  const pick = (k: number, id: string, p?: Product) => {
+    if (p && !byId(id)) setProducts(prev => [...prev, p])
+    setDirty(true)
+    const row = rows.find(r => r.k === k)
+    setRow(k, { product_id: id, price: row?.printed ? row.price : p ? String(sale ? p.selling_price : p.purchase_price) : '' })
+  }
   const hasCustomerTarget = Boolean(selectedParty || np?.name?.trim())
-  const advAdded = sale && hasCustomerTarget ? Math.max(Number(addAdvance) || 0, 0) : 0
-  const netPayable = Math.max(total - advUsed, 0)
-  const paid = status === 'paid' ? netPayable : status === 'unpaid' ? 0 : Math.min(Math.max(Number(partial) || 0, 0), netPayable)
+  const { subtotal, disc, tax, total, maxUseAdvance, advUsed, advAdded, netPayable, paid, outstanding } = invoiceTotals({
+    rows, initial, charges: sale ? undefined : charges, customer: sale && hasCustomerTarget,
+    availableAdvance: sale ? availableAdvance : 0,
+    taxOverride: bill ? Number(billTax) : undefined,
+    discount, taxEnabled, taxRate, useAdvance, addAdvance, status, partial,
+  })
   const payload = JSON.stringify({
-    ...(initial ? { id: initial.id } : {}),
+    ...(initial ? { id: initial.id, version: initial.version } : {}),
     party_id: party || null,
     new_party: np && (np.name.trim() || np.mobile.trim()) ? { name: np.name.trim(), mobile: np.mobile.trim() } : null,
     items: rows.map((r) => ({ product_id: r.product_id, quantity: Number(r.qty), unit_price: Number(r.price) })),
@@ -133,12 +170,25 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
     return totalRequested > Number(prod.current_stock) + (origQtyByProduct.get(r.product_id) ?? 0)
   }
   return (
-    <form action={formAction} className="space-y-6">
+    <>
+    {!sale && !initial && <BillUpload disabled={pending || redirecting} onApply={applyBill} />}
+    <form id="purchase-review" onChange={() => setDirty(true)} onSubmit={e => {
+      if (initial && (oldCashPaid > paid || initial.payment_method !== method || new FormData(e.currentTarget).has('refresh_costs'))
+        && !confirm('Apply these changes to the invoice and its financial history?')) e.preventDefault()
+    }} action={formAction} className="scroll-mt-20 space-y-6">
+      {bill && <div className="card space-y-1 p-4 text-sm" role="status">
+        <b>Review the purchase before saving</b>
+        <p>Check quantities, units and prices against the photo. {rows.filter(r => !r.product_id).length} unmatched lines.</p>
+        {!party && !np && <p className="text-amber-700 dark:text-amber-400">Select a supplier or use New to add {bill.supplier || 'one'}.</p>}
+        {!docDate && <p className="text-amber-700 dark:text-amber-400">Enter the purchase date.</p>}
+      </div>}
       <input type="hidden" name="payload" value={payload} />
       <div className="card grid gap-4 p-5 md:grid-cols-3">
         <div><label className="label">{sale ? 'Customer' : 'Supplier'}</label>
+          {!np && <input aria-label="Find party by name or phone" className="input mb-2" placeholder="Find by name or phone" value={choices.query} onChange={e => choices.setQuery(e.target.value)} />}
+          {choices.failed && <p role="alert" className="text-sm text-red-600">Could not refresh matches. Try again.</p>}
           <div className="flex gap-2">
-            <select value={party} onChange={(e) => { setParty(e.target.value); setNp(null); if (!e.target.value) { setUseAdvance(''); setAddAdvance('') } }} className="input">
+            <select aria-label="Select party" value={party} onChange={(e) => { setParty(e.target.value); setNp(null); if (!e.target.value) { setUseAdvance(''); setAddAdvance('') } }} className="input">
               <option value="">{sale ? 'Walk-in customer' : 'Select supplier'}</option>
               {parties.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -148,7 +198,7 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
                 </option>
               ))}
             </select>
-            <button type="button" className="btn-outline whitespace-nowrap" onClick={() => { setParty(''); setNp(np ? null : { name: '', mobile: '' }) }}>{np ? 'Cancel' : 'New'}</button></div>
+            <button type="button" className="btn-outline whitespace-nowrap" onClick={() => { setParty(''); setNp(np ? null : { name: bill?.supplier ?? '', mobile: '' }) }}>{np ? 'Cancel' : 'New'}</button></div>
           {np && <div className="mt-2 space-y-1.5">
             <div className="grid grid-cols-2 gap-2">
               <input className="input" placeholder="Name" value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} />
@@ -168,7 +218,7 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
         </div>
         <div>
           <label className="label">{sale ? 'Sale Date' : 'Purchase Date'}</label>
-          <input type="date" className="input" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
+          <input type="date" required={!!bill} className="input" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Entry / updated date is tracked as today automatically.</p>
         </div>
         <div><label className="label">Notes</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
@@ -186,7 +236,11 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
             <div key={r.k} className="grid grid-cols-2 gap-2 rounded-lg border p-3 md:grid-cols-12 md:items-start md:border-0 md:p-0">
               <div className="col-span-2 md:col-span-5">
                 <label className="label md:hidden">Product</label>
-                <ProductSelect products={products} value={r.product_id} sale={sale} onChange={(id) => pick(r.k, id)} />
+                <ProductSelect suggestion={r.suggestion} products={products} value={r.product_id} sale={sale} remote onChange={(id, p) => pick(r.k, id, p)} />
+                {r.printed && <p className="mt-1 text-xs">Bill · {r.printed}
+                  {!r.product_id && <strong className="text-amber-700 dark:text-amber-400"> · Select product</strong>}
+                  {r.uncertain && <strong className="text-amber-700 dark:text-amber-400"> · Verify quantity and price</strong>}
+                </p>}
                 {over(r) && <div className="mt-1 text-xs text-red-600 dark:text-red-400">Exceeds available stock</div>}
               </div>
               <div className="col-span-1 md:col-span-2">
@@ -195,28 +249,35 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
               </div>
               <div className="col-span-1 md:col-span-2">
                 <label className="label md:hidden">{sale ? 'Selling' : 'Purchase'} price</label>
-                <input type="number" min="0" step="0.01" className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" disabled={sale && !canEditPrice} value={r.price} onChange={(e) => setRow(r.k, { price: e.target.value })} />
+                <input type="number" min="0" step="0.01" className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" disabled={sale && !canEditPrice} required={!!bill} value={r.price} onChange={(e) => setRow(r.k, { price: e.target.value })} />
               </div>
               <div className="col-span-2 flex items-center justify-between pt-1 text-sm md:col-span-2 md:justify-end md:pt-2">
                 <span className="text-slate-500 dark:text-slate-400 md:hidden">Line total</span>
                 <span className="font-medium">{money((Number(r.qty) || 0) * (Number(r.price) || 0))}</span>
-                {rows.length > 1 && <button type="button" aria-label="Remove" className="p-1.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 md:hidden" onClick={() => setRows(rows.filter((x) => x.k !== r.k))}><Trash2 size={16} /></button>}
+                {rows.length > 1 && <button type="button" aria-label="Remove" className="p-1.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 md:hidden" onClick={() => { setDirty(true); setRows(rows.filter((x) => x.k !== r.k)) }}><Trash2 size={16} /></button>}
               </div>
               <div className="hidden justify-end pt-2 md:col-span-1 md:flex">
-                {rows.length > 1 && <button type="button" aria-label="Remove" className="text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400" onClick={() => setRows(rows.filter((x) => x.k !== r.k))}><Trash2 size={16} /></button>}
+                {rows.length > 1 && <button type="button" aria-label="Remove" className="text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400" onClick={() => { setDirty(true); setRows(rows.filter((x) => x.k !== r.k)) }}><Trash2 size={16} /></button>}
               </div>
             </div>
           ))}
         </div>
-        <button type="button" className="btn-outline w-full sm:w-auto" onClick={() => setRows([...rows, { k: seq++, product_id: '', qty: '1', price: '' }])}><Plus size={16} />Add item</button>
+        <button type="button" className="btn-outline w-full sm:w-auto" onClick={() => setRows([...rows, { k: Math.max(0,...rows.map(row => row.k)) + 1, product_id: '', qty: '1', price: '' }])}><Plus size={16} />Add item</button>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="card space-y-4 p-5">
-          <div><label className="label">Payment method</label><select className="input" value={method} onChange={(e) => setMethod(e.target.value)}>
+          <div><label className="label">Payment method</label><select required={!!bill} className="input" value={method} onChange={(e) => setMethod(e.target.value)}>
+            {bill && <option value="">Choose method</option>}
             {['cash', 'upi', 'bank_transfer', 'card', 'other'].map((m) => <option key={m} value={m}>{m.replace('_', ' ').replace(/^\w/, (c) => c.toUpperCase())}</option>)}</select></div>
-          <div><label className="label">Payment status</label><select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+          {initial && method !== initial.payment_method && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Changing the method moves all retained payments{sale ? ' and any advance deposited on this invoice' : ''} to the selected method.
+            </p>
+          )}
+          <div><label className="label">Payment status</label><select required={!!bill} className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+            {bill && <option value="">Choose payment status</option>}
             <option value="paid">Paid</option><option value="partial">Partially Paid</option><option value="unpaid">Unpaid</option></select></div>
-          {status === 'partial' && <div><label className="label">Amount paid</label><input type="number" min="0" max={netPayable} step="0.01" className="input" value={partial} onChange={(e) => setPartial(e.target.value)} /></div>}
+          {status === 'partial' && <div><label className="label">Amount paid</label><input type="number" min="0" max={netPayable} required={!!bill} step="0.01" className="input" value={partial} onChange={(e) => setPartial(e.target.value)} /></div>}
           {sale && (
             <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
               <div>
@@ -266,27 +327,60 @@ export default function DocForm({ kind, parties, products, taxEnabled, taxRate, 
           <div className="flex justify-between"><span>Subtotal</span><b>{money(subtotal)}</b></div>
           <div className="flex items-center justify-between"><span>Discount</span><input type="number" min="0" step="0.01" className="input w-32 text-right" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
           {!sale && <div className="flex items-center justify-between"><span>Additional charges</span><input type="number" min="0" step="0.01" className="input w-32 text-right" value={charges} onChange={(e) => setCharges(e.target.value)} /></div>}
-          {(taxEnabled || tax > 0) && <div className="flex justify-between"><span>Tax{taxEnabled ? ` (${taxRate}%)` : ''}</span><b>{money(tax)}</b></div>}
+          {bill && <label className="flex items-center justify-between gap-2">Extra tax (exclude GST already in prices)
+            <input type="number" min="0" step="0.01" required className="input w-32 text-right" value={billTax} onChange={e => setBillTax(e.target.value)} />
+          </label>}
+          {!bill && (taxEnabled || tax > 0) && <div className="flex justify-between"><span>Tax{taxEnabled && !initial ? ` (${taxRate}%)` : ''}</span><b>{money(tax)}</b></div>}
           <div className="flex justify-between border-t pt-2 text-lg"><span>Grand total</span><b>{money(total)}</b></div>
+          {bill && <p role="status" className={bill.total === total ? 'text-emerald-600' : 'text-amber-700 dark:text-amber-400'}>
+            {bill.total == null ? 'Could not read the bill total. Check it against the photo.' :
+              bill.total === total ? 'Matches scanned bill total' :
+              'Scanned total ' + money(bill.total) + ' · Difference ' + money(Math.abs(cents(total - bill.total)))}
+          </p>}
           {sale && advUsed > 0 && (
             <>
               <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><span>Used from Advance</span><span>-{money(advUsed)}</span></div>
               <div className="flex justify-between font-semibold"><span>Net Payable</span><span>{money(netPayable)}</span></div>
             </>
           )}
-          <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Outstanding</span><span>{money(Math.max(netPayable - paid, 0))}</span></div>
+          <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Outstanding</span><span>{money(outstanding)}</span></div>
           {sale && advAdded > 0 && (
             <div className="flex justify-between border-t pt-2 text-emerald-700 dark:text-emerald-400"><span>Added to Customer Advance</span><b>+{money(advAdded)}</b></div>
           )}
         </div>
       </div>
-      {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
+      {initial && (initial.total !== total || initial.paid_amount !== cents(paid + advUsed)) && (
+        <div role="status" className="card space-y-1 p-4 text-sm">
+          <h2 className="font-semibold">Review changes</h2>
+          <p>Total {money(initial.total)} → {money(total)}</p>
+          <p>Paid including advance {money(initial.paid_amount)} → {money(cents(paid + advUsed))}</p>
+          <p>Outstanding {money(initial.total - initial.paid_amount)} → {money(outstanding)}</p>
+        </div>
+      )}
+      {sale && initial && canEditPrice && (
+        <label className="card flex cursor-pointer items-start gap-3 p-4 text-sm">
+          <input type="checkbox" name="refresh_costs" value="yes" className="mt-1 h-4 w-4 shrink-0 accent-brand" />
+          <span>
+            <span className="block font-medium">Update purchase costs using current product prices</span>
+            <span className="mt-1 block text-slate-500 dark:text-slate-400">
+              This recalculates profit for every item on this invoice. Leave unchecked to keep original costs.
+              New products always use current costs.
+            </span>
+          </span>
+        </label>
+      )}
+      {bill && rows.some(r => !r.product_id) && <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">Select a product for each unmatched line or remove it before saving.</p>}
+      {bill && <label key={status + payload} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" required />I checked the supplier, items, total and payment against the bill.
+      </label>}
+      {state?.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
       <div className="flex gap-2">
-        <button className="btn" disabled={pending || redirecting || (!initial && !key)}>
+        <button className="btn" disabled={(!!bill && rows.some(r => !r.product_id)) || pending || redirecting || (!initial && !key)}>
           {pending ? 'Saving…' : redirecting ? 'Opening…' : initial ? (sale ? 'Update Sale' : 'Update Purchase') : (sale ? 'Save Sale' : 'Save Purchase')}
         </button>
         <Link href={initial ? `${c.base}/${initial.id}` : c.base} className="btn-outline">Cancel</Link>
       </div>
     </form>
+    </>
   )
 }

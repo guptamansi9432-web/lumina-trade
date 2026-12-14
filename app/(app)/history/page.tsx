@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, requireResults } from '@/lib/supabase/server'
 import { money, num, fmtDate, PAGE, pageSize, clean, addDays } from '@/lib/utils'
 import { Pager, TypeBadge, Th, Empty } from '@/components/ui'
 const TYPES = ['sale', 'purchase', 'stock_in', 'stock_out', 'adjustment', 'sale_return', 'purchase_return', 'opening', 'expense']
@@ -12,7 +12,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   if (sp.product) q = q.eq('product_id', sp.product)
   if (sp.from) q = q.gte('created_at', sp.from)
   if (sp.to) q = q.lt('created_at', addDays(sp.to, 1))
-  const [{ data, count }, { data: products }] = await Promise.all([q.range((pg - 1) * size, pg * size - 1), supabase.from('products').select('id,name').order('name')])
+  const [{ data, count }, { data: products }] = await Promise.all([q.range((pg - 1) * size, pg * size - 1), supabase.from('products').select('id,name').order('name')]).then(requireResults)
   return (<div className="space-y-4 sm:space-y-6"><h1 className="text-2xl font-bold">History</h1>
     <form className="card grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
       <div><label className="label">Search ID</label><input name="q" defaultValue={sp.q} placeholder="TRX-2026-0001" className="input" /></div>

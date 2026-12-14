@@ -32,3 +32,16 @@
 }
 
 body { @apply overflow-x-hidden bg-slate-50 text-brand-ink antialiased transition-colors dark:bg-slate-950 dark:text-slate-100; }
+
+@layer base {
+  :is(a, button, summary, input, select, textarea):focus-visible {
+    outline: 2px solid rgb(var(--brand));
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; scroll-behavior: auto !important; }
+  }
+  @media (max-width: 640px) {
+    input, select, textarea { font-size: 16px !important; }
+  }
+}

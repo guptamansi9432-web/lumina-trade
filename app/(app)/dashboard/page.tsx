@@ -1,29 +1,36 @@
+import type { DatabaseRows } from '@/lib/database.generated'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { addDays, money, num, fmtDate, todayStr, TZ } from '@/lib/utils'
 import PaymentFlowCard from '@/components/PaymentFlowCard'
+
+type StockItem = Pick<DatabaseRows['products'], 'id' | 'name' | 'current_stock' | 'unit'>
+type Snapshot = {
+  stats: Record<string,number>
+  series: {bucket:string; total:number}[]
+  recent: {id:string;txn_no:string;type:string;product_name:string|null;quantity:number|null;amount:number;created_at:string}[] | null
+  lowItems: StockItem[] | null
+  newProducts: StockItem[] | null
+  best: {product_id:string; name:string; qty:number}[] | null
+  recentSales: Pick<DatabaseRows['sales'],'id'|'invoice_no'|'total'>[] | null
+  recentPurchases: Pick<DatabaseRows['purchases'],'id'|'ref_no'|'total'>[] | null
+}
 
 const UNITS = { daily: ['day', 7], weekly: ['week', 8], monthly: ['month', 12], yearly: ['year', 5] } as const
 type Period = keyof typeof UNITS
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const sp = await searchParams
-  const period: Period = (sp.period as Period) in UNITS ? (sp.period as Period) : 'weekly'
+  const period: Period = Object.hasOwn(UNITS, sp.period ?? '') ? (sp.period as Period) : 'weekly'
   const [unit, count] = UNITS[period]
   const supabase = await createClient()
-  const [{ data: s }, { data: series }, { data: recent }, { data: lowItems }, { data: best }, { data: newProducts }, { data: recentSales }, { data: recentPurchases }] = await Promise.all([
-    supabase.rpc('dashboard_stats', { p_tz: TZ }),
-    supabase.rpc('sales_series', { p_unit: unit, p_count: count, p_tz: TZ } as any),
-    supabase.from('transaction_history').select('*').order('created_at', { ascending: false }).limit(6),
-    supabase.from('products').select('id,name,sku,current_stock,unit,stock_status').is('deleted_at', null)
-      .in('stock_status', ['low', 'out']).order('current_stock').limit(5),
-    supabase.rpc('best_selling', { p_limit: 5 }),
-    supabase.from('products').select('id,name,sku,current_stock,unit').is('deleted_at', null).order('created_at', { ascending: false }).limit(3),
-    supabase.from('sales').select('id,invoice_no,total,status').order('sale_date', { ascending: false }).limit(5),
-    supabase.from('purchases').select('id,ref_no,total,status').order('purchase_date', { ascending: false }).limit(5),
-  ])
-  const st = s ?? {}
-  const profit = st.month_revenue - st.month_cogs - st.month_expenses
+  const { data } = await supabase.rpc('dashboard_snapshot', {
+    p_tz: TZ, p_unit: unit, p_count: count,
+  }).throwOnError()
+  const { stats: s, series, recent, lowItems, best, newProducts, recentSales, recentPurchases } = data as Snapshot
+  if (s?.month_profit == null) throw new Error('Dashboard totals unavailable')
+  const st = s
+  const profit = st.month_profit
   const rows: { bucket: string; total: number }[] = series ?? []
   const max = Math.max(...rows.map((r) => Number(r.total)), 1)
   const todayIso = todayStr()
@@ -96,7 +103,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="card p-5"><h2 className="mb-3 text-lg font-bold">Best-Selling Products</h2>{best?.map((b: any) => <div key={b.product_id} className="flex justify-between border-t py-2 text-sm"><span>{b.name}</span><span className="text-slate-500 dark:text-slate-400">{num(b.qty)} sold</span></div>)}{!best?.length && <p className="text-sm text-slate-400 dark:text-slate-500">No sales yet</p>}</div>
+        <div className="card p-5"><h2 className="mb-3 text-lg font-bold">Best-Selling Products</h2>{best?.map((b) => <div key={b.product_id} className="flex justify-between border-t py-2 text-sm"><span>{b.name}</span><span className="text-slate-500 dark:text-slate-400">{num(b.qty)} sold</span></div>)}{!best?.length && <p className="text-sm text-slate-400 dark:text-slate-500">No sales yet</p>}</div>
         <div className="card p-5"><h2 className="mb-3 text-lg font-bold">Recent Sales</h2>{recentSales?.map((r) => <Link key={r.id} href={`/sales/${r.id}`} className="flex justify-between border-t py-2 text-sm"><span className="font-mono">{r.invoice_no}</span><span>{money(r.total)}</span></Link>)}{!recentSales?.length && <p className="text-sm text-slate-400 dark:text-slate-500">None yet</p>}</div>
         <div className="card p-5"><h2 className="mb-3 text-lg font-bold">Recent Purchases</h2>{recentPurchases?.map((r) => <Link key={r.id} href={`/purchases/${r.id}`} className="flex justify-between border-t py-2 text-sm"><span className="font-mono">{r.ref_no}</span><span>{money(r.total)}</span></Link>)}{!recentPurchases?.length && <p className="text-sm text-slate-400 dark:text-slate-500">None yet</p>}</div>
       </div>

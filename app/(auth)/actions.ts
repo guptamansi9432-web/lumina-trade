@@ -1,4 +1,5 @@
 'use server'
+import { POS_PATH } from '@/lib/navigation'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
@@ -13,7 +14,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   if (!p.success) return { error: p.error.issues[0].message }
   const { error } = await (await createClient()).auth.signInWithPassword(p.data)
   if (error) return { error: error.message }
-  redirect('/dashboard')
+  redirect(POS_PATH)
 }
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
   const p = z.object({ full_name: z.string().min(2, 'Enter your name'), email, password }).safeParse(Object.fromEntries(fd))
@@ -23,7 +24,7 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
   })
   if (error) return { error: error.message }
   if (!data.session) return { message: 'Check your email to confirm your account, then log in.' }
-  redirect('/dashboard')
+  redirect(POS_PATH)
 }
 export async function forgotPassword(_: FormState, fd: FormData): Promise<FormState> {
   const p = email.safeParse(fd.get('email'))
@@ -41,7 +42,7 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
   if (fd.get('password') !== fd.get('confirm')) return { error: 'Passwords do not match' }
   const { error } = await (await createClient()).auth.updateUser({ password: p.data })
   if (error) return { error: error.message }
-  redirect('/dashboard')
+  redirect(POS_PATH)
 }
 export async function logout() {
   await (await createClient()).auth.signOut()

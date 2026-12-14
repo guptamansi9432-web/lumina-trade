@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Pencil, Trash2, Plus, Calendar, CalendarDays, Wallet } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, readAll, requireResults } from '@/lib/supabase/server'
 import { money, PAGE, pageSize, clean, todayStr } from '@/lib/utils'
 import { Pager, Th, Empty } from '@/components/ui'
 import ActionButton from '@/components/ActionButton'
@@ -8,14 +8,14 @@ import { cancelExpense } from './actions'
 export default async function Expenses({ searchParams }: { searchParams: Promise<{ q?: string; date?: string; category?: string; page?: string; size?: string }> }) {
   const sp = await searchParams, pg = Math.max(Number(sp.page ?? 1), 1), size = pageSize(sp.size), supabase = await createClient(), today = todayStr(), month = today.slice(0, 7) + '-01'
   let q = supabase.from('expenses').select('*, expense_categories(name)', { count: 'exact' }).eq('status', 'active').order('expense_date', { ascending: false }).order('expense_time', { ascending: false })
-  if (sp.q) { const s = clean(sp.q); const { data: cs } = await supabase.from('expense_categories').select('id').ilike('name', `%${s}%`); const ids = (cs ?? []).map((c) => c.id)
+  if (sp.q) { const s = clean(sp.q); const { data: cs } = await supabase.from('expense_categories').select('id').ilike('name', `%${s}%`).throwOnError(); const ids = (cs ?? []).map((c) => c.id)
     q = q.or(`name.ilike.%${s}%${ids.length ? `,category_id.in.(${ids.join(',')})` : ''}`) }
   if (sp.date) q = q.eq('expense_date', sp.date)
   if (sp.category) q = q.eq('category_id', sp.category)
   const [{ data, count }, { data: all }, { data: cats }] = await Promise.all([q.range((pg - 1) * size, pg * size - 1),
-    supabase.from('expenses').select('amount, expense_date').eq('status', 'active'), supabase.from('expense_categories').select('id,name').order('name')])
+    readAll(supabase.from('expenses').select('amount, expense_date', { count: 'exact' }).eq('status', 'active').order('id')), supabase.from('expense_categories').select('id,name').order('name')]).then(requireResults)
   const sum = (f: (d: string) => boolean) => (all ?? []).filter((e) => f(e.expense_date)).reduce((s, e) => s + Number(e.amount), 0)
-  const cards = [["Today's Expenses", sum((d) => d === today), Calendar], ['This Month', sum((d) => d >= month), CalendarDays], ['All Time', sum(() => true), Wallet]] as const
+  const cards = [["Today's Expenses", sum((d) => d === today), Calendar], ['This Month', sum((d) => d >= month && d <= today), CalendarDays], ['All Time', sum(() => true), Wallet]] as const
   return (<div className="space-y-4 sm:space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">Expenses</h1>

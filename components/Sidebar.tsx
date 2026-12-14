@@ -1,10 +1,14 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Archive, Receipt, ShoppingCart, Layers, History, FileText, User, LogOut, Lightbulb, Users, Truck, BarChart3 } from 'lucide-react'
+import { Plus, LayoutDashboard, Archive, Receipt, ShoppingCart, Layers, History, FileText, User, LogOut, Lightbulb, Users, Truck, BarChart3 } from 'lucide-react'
+import { POS_PATH, isActiveRoute } from '@/lib/navigation'
 import { logout } from '@/app/(auth)/actions'
 
+export const POS_ITEM = { href: POS_PATH, label: 'New Sale', icon: Plus } as const
+
 export const NAV_ITEMS = [
+  POS_ITEM,
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/stock', label: 'Stock Management', icon: Archive },
   { href: '/sales', label: 'Sales', icon: Receipt },
@@ -26,12 +30,12 @@ export default function Sidebar() {
         <div className="rounded-lg bg-[#4c0bb0] p-2 text-white"><Lightbulb size={18} /></div>
         <div><div className="font-bold leading-4">Apna Mart</div><div className="text-xs text-slate-500 dark:text-slate-400">Inventory & Trade</div></div>
       </div>
-      <nav className="min-h-0 flex-1 space-y-1">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = path === href || path.startsWith(href + '/')
+          const active = isActiveRoute(path, href)
           return (
-            <Link key={href} href={href} prefetch={false}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${active ? 'bg-brand-soft text-brand' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
+            <Link key={href} href={href} aria-current={active ? 'page' : undefined} prefetch={false}
+              className={href === POS_PATH ? 'btn mb-3 w-full py-3' : `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${active ? 'bg-brand-soft text-brand' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
               <Icon size={18} />{label}
             </Link>
           )

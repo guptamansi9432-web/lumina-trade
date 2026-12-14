@@ -1,7 +1,11 @@
+import DocumentHistory from './DocumentHistory'
+import ReturnForm from './ReturnForm'
+import ShareLink from './ShareLink'
+import { POS_PATH } from '@/lib/navigation'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Pencil } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, readAll, requireResults } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
 import { money, moneyPlain, num, fmtDate } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui'
@@ -12,15 +16,14 @@ import { cancelDoc, recordPayment, updateDoc } from '@/app/(app)/doc-actions'
 
 export default async function DocDetail({ kind, id }: { kind: Kind; id: string }) {
   const c = DOC[kind], supabase = await createClient()
-  const [{ data }, { data: payments }, { data: parties }, { data: prof }] = await Promise.all([
+  const [{ data }, { data: payments }, { data: prof }] = await Promise.all([
     supabase.from(c.table).select(`*, ${c.partyTable}(*), ${c.itemsTable}(*, products(name, sku, unit))`).eq('id', id).maybeSingle(),
-    supabase.from('payments').select('*').eq('ref_id', id).order('paid_at'),
-    supabase.from(c.partyTable).select('id,name').is('deleted_at', null).order('name'),
+    readAll(supabase.from('payments').select('*', { count: 'exact' }).eq('ref_type', kind).eq('ref_id', id).order('paid_at').order('recorded_at', { nullsFirst: true }).order('id')),
     supabase.from('profiles').select('business_name').single(),
-  ])
+  ]).then(requireResults)
   if (!data) notFound()
   const d: any = data
-  const items: any[] = d[c.itemsTable], party = d[c.partyTable], cancelled = d.status === 'cancelled', outstanding = d.total - d.paid_amount
+  const items: any[] = d[c.itemsTable], party = d[c.partyTable], cancelled = d.status === 'cancelled', outstanding = Math.round((d.total - d.paid_amount) * 100) / 100
   const head = ['#', 'Product', 'Qty', 'Price', 'Total']
   const rows = items.map((i, n) => [n + 1, i.products?.name ?? '', num(i.quantity), moneyPlain(i.unit_price), moneyPlain(i.line_total)])
   const totals: [string, string][] = [['Subtotal', moneyPlain(d.subtotal)], ['Discount', moneyPlain(-d.discount)],
@@ -33,8 +36,15 @@ export default async function DocDetail({ kind, id }: { kind: Kind; id: string }
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link href={c.base} className="text-sm text-brand">← Back to {c.title}</Link>
+        <div className="flex w-full items-center justify-between gap-3">
+          <Link href={c.base} className="text-sm text-brand">← Back to {c.title}</Link>
+          {kind === 'sale' && <Link href={POS_PATH} prefetch={false} className="btn">+ Next sale</Link>}
+        </div>
         <div className="flex flex-wrap gap-2">
+          {!cancelled && <ShareLink mobile={party?.mobile} label="Share via WhatsApp"
+            text={[prof?.business_name, c.noun + ' ' + d[c.ref],fmtDate(d[c.dateCol]),
+              ...rows.map(row => row[1] + ' × ' + row[2] + ' · ' + row[4]),
+              ...totals.map(([name,value]) => name + ' ' + value)].filter(Boolean).join('\n')} />}
           <ExportButtons print pdfOnly title={`${c.noun} ${d[c.ref]}`} head={head} rows={rows} totals={totals}
             meta={[prof?.business_name ?? '', `${c.partyLabel}: ${party?.name ?? 'Walk-in'}`, `Date: ${fmtDate(d[c.dateCol])}`, `Status: ${cancelled ? 'cancelled' : d.payment_status}`]} file={d[c.ref]} />
           {!cancelled && <Link href={`${c.base}/${id}/edit`} className="btn-outline"><Pencil size={16} />Edit</Link>}
@@ -61,9 +71,12 @@ export default async function DocDetail({ kind, id }: { kind: Kind; id: string }
         {d.notes && <p className="text-sm text-slate-500 dark:text-slate-400">Notes: {d.notes}</p>}
       </div>
       {!cancelled && outstanding > 0 && <div className="card p-5"><PaymentForm kind={kind} id={id} outstanding={outstanding} action={recordPayment} /></div>}
-      {!cancelled && <div className="card p-5"><EditForm kind={kind} id={id} partyId={d[c.partyFk]} notes={d.notes} parties={parties ?? []} label={c.partyLabel} action={updateDoc} /></div>}
+      {!cancelled && <div className="card p-5"><EditForm key={d.version} version={d.version} kind={kind} id={id} partyId={d[c.partyFk]} notes={d.notes} parties={party ? [{ id: party.id, name: party.name }] : []} label={c.partyLabel} action={updateDoc} /></div>}
+      {!cancelled && <ReturnForm key={d.version} kind={kind} id={id} version={d.version} advance={Number(d.advance_used) > 0}
+        lines={items.map(i => ({id:i.id,label:i.products?.name + ' · ' + num(i.quantity) + ' ' + i.products?.unit + ' × ' + money(i.unit_price)}))} />}
+      <DocumentHistory kind={kind} id={id} />
       {!!payments?.length && <div className="card p-5 text-sm print:hidden"><div className="mb-2 font-semibold">Payments</div>
-        {payments.map((p) => <div key={p.id} className="flex justify-between border-t py-1"><span>{fmtDate(p.paid_at)} · {p.method.replace('_', ' ')}</span><span>{money(p.amount)}</span></div>)}</div>}
+        {payments.map((p) => <div key={p.id} className="flex justify-between border-t py-1"><span>{p.is_refund ? 'Refund · ' : p.is_correction && 'Correction · '}{fmtDate(p.paid_at)} · {p.method.replace('_', ' ')}</span><span>{money(p.amount)}</span></div>)}</div>}
     </div>
   )
 }

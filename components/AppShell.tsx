@@ -3,13 +3,16 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Archive, LayoutDashboard, Lightbulb, LogOut, Menu, Receipt, ShoppingCart, X } from 'lucide-react'
-import Sidebar, { NAV_ITEMS } from '@/components/Sidebar'
+import { POS_PATH, isActiveRoute } from '@/lib/navigation'
+import Sidebar, { NAV_ITEMS, POS_ITEM } from '@/components/Sidebar'
+import StockAlerts from './StockAlerts'
 import ThemeToggle from '@/components/ThemeToggle'
 import { logout } from '@/app/(auth)/actions'
 
 const TABS = [
-  { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/stock', label: 'Stock', icon: Archive },
+  POS_ITEM,
   { href: '/sales', label: 'Sales', icon: Receipt },
   { href: '/purchases', label: 'Purchases', icon: ShoppingCart },
 ] as const
@@ -28,8 +31,6 @@ export default function AppShell({
     setOpen(false)
   }, [path])
 
-  const isTabRoute = TABS.some((t) => path === t.href || path.startsWith(t.href + '/'))
-
   return (
     <div className="flex min-h-screen">
       <Sidebar />
@@ -44,13 +45,13 @@ export default function AppShell({
             >
               <Menu size={20} />
             </button>
-            <Link href="/dashboard" prefetch={false} className="flex items-center gap-2">
+            <Link href={POS_PATH} aria-label="Apna Mart — New Sale" prefetch={false} className="flex items-center gap-2">
               <div className="rounded-lg bg-[#4c0bb0] p-1.5 text-white"><Lightbulb size={16} /></div>
               <span className="font-bold tracking-tight">Apna Mart</span>
             </Link>
           </div>
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <ThemeToggle />
+            <StockAlerts /><ThemeToggle />
             {userSlot}
           </div>
         </header>
@@ -85,10 +86,12 @@ export default function AppShell({
             </div>
             <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
               {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-                const active = path === href || path.startsWith(href + '/')
+                const active = isActiveRoute(path, href)
                 return (
                   <Link
                     key={href}
+                    onClick={() => setOpen(false)}
+                    aria-current={active ? 'page' : undefined}
                     href={href}
                     prefetch={false}
                     className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${active ? 'bg-brand-soft text-brand' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}
@@ -112,27 +115,20 @@ export default function AppShell({
         className="print:hidden fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:hidden"
       >
         {TABS.map(({ href, label, icon: Icon }) => {
-          const active = path === href || path.startsWith(href + '/')
+          const active = isActiveRoute(path, href)
           return (
             <Link
               key={href}
+              aria-current={active ? 'page' : undefined}
               href={href}
               prefetch={false}
-              className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium ${active ? 'text-brand' : 'text-slate-500 dark:text-slate-400'}`}
+              className={href === POS_PATH ? 'btn m-1 min-h-[48px] flex-col gap-0.5 px-0 py-1 text-[11px]' : `flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium ${active ? 'text-brand' : 'text-slate-500 dark:text-slate-400'}`}
             >
               <Icon size={19} />
               <span>{label}</span>
             </Link>
           )
         })}
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium ${open || !isTabRoute ? 'text-brand' : 'text-slate-500 dark:text-slate-400'}`}
-        >
-          <Menu size={19} />
-          <span>More</span>
-        </button>
       </nav>
     </div>
   )

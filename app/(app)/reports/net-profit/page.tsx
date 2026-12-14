@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
-import { money, moneyPlain, todayStr, addDays, TZ } from '@/lib/utils'
+import { validPeriod, money, moneyPlain, todayStr, addDays, TZ } from '@/lib/utils'
 import ExportButtons from '@/components/ExportButtons'
 const P = ['daily', 'weekly', 'monthly', 'yearly', 'custom'] as const
 export default async function NetProfit({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
@@ -9,10 +9,13 @@ export default async function NetProfit({ searchParams }: { searchParams: Promis
   let from = today.slice(0, 7) + '-01', to = today
   if (period === 'daily') from = today; else if (period === 'weekly') from = addDays(today, -6); else if (period === 'yearly') from = today.slice(0, 4) + '-01-01'
   else if (period === 'custom' && sp.from && sp.to) { from = sp.from; to = sp.to }
+  if (!validPeriod(from, to)) return <Link href="/reports/net-profit">Invalid dates. Reset date range</Link>
   const supabase = await createClient()
-  const { data: r } = await supabase.rpc('profit_report', { p_from: from, p_to: to, p_tz: TZ })
-  const x = r ?? {}, gross = x.revenue - x.discounts - x.returns - x.cogs, net = gross - x.operating_expenses - x.other_expenses, totalExp = x.operating_expenses + x.other_expenses
-  const margin = x.revenue ? (net / x.revenue) * 100 : 0
+  const { data: r } = await supabase.rpc('profit_report', { p_from: from, p_to: to, p_tz: TZ }).throwOnError()
+  if (r?.net == null || r.gross == null) throw new Error('Profit totals unavailable')
+  const x = r, gross = x.gross, net = x.net, totalExp = x.operating_expenses + x.other_expenses
+  const netRevenue = x.revenue - x.discounts - x.returns
+  const margin = netRevenue ? (net / netRevenue) * 100 : 0
   const trend: { month: string; revenue: number; expenses: number; profit: number }[] = x.trend ?? [], max = Math.max(...trend.map((t) => t.revenue), 1)
   const cats: { name: string; type: string; total: number }[] = x.categories ?? []
   const stmt: [string, number][] = [['Total Sales Revenue', x.revenue], ['Less: Sales Discounts', -x.discounts], ['Less: Sales Returns', -x.returns], ['Less: Cost of Goods Sold (COGS)', -x.cogs], ['Gross Profit', gross],

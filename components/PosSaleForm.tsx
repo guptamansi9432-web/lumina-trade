@@ -1,30 +1,15 @@
 'use client'
+import { cents, invoiceTotals } from '@/lib/invoice'
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, ChevronUp, Minus, Plus, Search, ShoppingBag, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Minus, Plus, ShoppingBag, X } from 'lucide-react'
 import { createSale } from '@/app/(app)/doc-actions'
 import { money, normPhone, num, todayStr } from '@/lib/utils'
 
-export type PosProduct = {
-  id: string
-  name: string
-  sku: string
-  unit: string
-  selling_price: number
-  purchase_price: number
-  current_stock: number
-  min_stock: number
-  stock_status: string
-  category_id: string | null
-}
-
-export type PosParty = {
-  id: string
-  name: string
-  mobile?: string | null
-  advance_balance?: number | null
-}
+import { usePartyChoices, type CatalogItem as PosProduct } from './useCatalog'
+import SaleCatalog from './SaleCatalog'
+import { useUnsaved } from './useUnsaved'
 
 export type PosCategory = {
   id: string
@@ -38,19 +23,15 @@ type CartItem = {
 }
 
 export default function PosSaleForm({
-  parties,
   products,
   categories,
-  frequentIds,
   taxEnabled,
   taxRate,
   canEditPrice,
   allowNegativeStock,
 }: {
-  parties: PosParty[]
   products: PosProduct[]
   categories: PosCategory[]
-  frequentIds: string[]
   taxEnabled: boolean
   taxRate: number
   canEditPrice: boolean
@@ -62,9 +43,16 @@ export default function PosSaleForm({
   const cartRef = useRef<HTMLDivElement>(null)
 
   const [state, formAction, pending] = useActionState(createSale, undefined)
+  const [scanning, setScanning] = useState(false)
   const [redirecting, setRedirecting] = useState(false)
   const [key, setKey] = useState('')
-  useEffect(() => setKey(crypto.randomUUID()), [])
+  useEffect(() => {
+    setKey(crypto.randomUUID())
+    // Let desktop cashiers scan immediately without opening a mobile keyboard.
+    if (window.matchMedia('(pointer: fine)').matches && document.activeElement === document.body) {
+      searchRef.current?.focus({ preventScroll: true })
+    }
+  }, [])
   useEffect(() => {
     if (state?.redirectTo) {
       setRedirecting(true)
@@ -72,8 +60,6 @@ export default function PosSaleForm({
     }
   }, [state, router])
 
-  const [search, setSearch] = useState('')
-  const [tab, setTab] = useState<string>(frequentIds.length > 0 ? 'frequent' : 'all')
   const [cart, setCart] = useState<CartItem[]>([])
   const [party, setParty] = useState('')
   const [np, setNp] = useState<{ name: string; mobile: string } | null>(null)
@@ -88,64 +74,16 @@ export default function PosSaleForm({
   const [notes, setNotes] = useState('')
   const [showMore, setShowMore] = useState(false)
 
-  const prodMap = useMemo(() => {
-    const m = new Map<string, PosProduct>()
-    products.forEach((p) => m.set(p.id, p))
-    return m
-  }, [products])
+  const [prodMap, setProdMap] = useState(() => new Map<string, PosProduct>())
+  const choices = usePartyChoices('sale', [], party, np?.mobile)
+  const parties = choices.rows
+  useUnsaved(cart.length > 0 && !redirecting && !state?.redirectTo)
 
   const cartQtyMap = useMemo(() => {
     const m = new Map<string, number>()
     cart.forEach((c) => m.set(c.product_id, (m.get(c.product_id) ?? 0) + (Number(c.qty) || 0)))
     return m
   }, [cart])
-
-  const frequentRank = useMemo(() => {
-    const m = new Map<string, number>()
-    frequentIds.forEach((id, i) => m.set(id, i))
-    return m
-  }, [frequentIds])
-
-  const visibleProducts = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const words = q ? q.split(/\s+/).filter(Boolean) : []
-
-    let list = products
-    if (q) {
-      list = products
-        .filter((p) => {
-          const hay = `${p.name} ${p.sku}`.toLowerCase()
-          return words.every((w) => hay.includes(w))
-        })
-        .sort((a, b) => {
-          const apn = a.name.toLowerCase(), aps = a.sku.toLowerCase()
-          const bpn = b.name.toLowerCase(), bps = b.sku.toLowerCase()
-          const aExact = aps === q || apn === q ? 1 : 0
-          const bExact = bps === q || bpn === q ? 1 : 0
-          if (aExact !== bExact) return bExact - aExact
-          const aStart = apn.startsWith(q) || aps.startsWith(q) ? 1 : 0
-          const bStart = bpn.startsWith(q) || bps.startsWith(q) ? 1 : 0
-          if (aStart !== bStart) return bStart - aStart
-          return a.name.localeCompare(b.name)
-        })
-      return list
-    }
-
-    if (tab === 'frequent') {
-      return [...products].sort((a, b) => {
-        const ra = frequentRank.get(a.id)
-        const rb = frequentRank.get(b.id)
-        if (ra != null && rb != null) return ra - rb
-        if (ra != null) return -1
-        if (rb != null) return 1
-        return a.name.localeCompare(b.name)
-      })
-    }
-    if (tab !== 'all') {
-      return products.filter((p) => p.category_id === tab)
-    }
-    return products
-  }, [products, search, tab, frequentRank])
 
   const canAddProduct = (p: PosProduct, delta = 1) => {
     if (allowNegativeStock) return true
@@ -155,9 +93,11 @@ export default function PosSaleForm({
 
   const addToCart = (p: PosProduct) => {
     if (!canAddProduct(p, 1)) return
+    setProdMap(prev => new Map(prev).set(p.id, p))
     setCart((prev) => {
       const idx = prev.findIndex((x) => x.product_id === p.id)
       if (idx >= 0) {
+        if (!allowNegativeStock && Number(prev[idx].qty) + 1 > p.current_stock) return prev
         return prev.map((x, i) =>
           i === idx ? { ...x, qty: String(Number(((Number(x.qty) || 0) + 1).toFixed(3))) } : x
         )
@@ -204,19 +144,14 @@ export default function PosSaleForm({
     [selectedParty]
   )
 
-  const subtotal = cart.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.price) || 0), 0)
-  const disc = Math.min(Math.max(Number(discount) || 0, 0), subtotal)
-  const tax = taxEnabled ? Math.round((subtotal - disc) * taxRate) / 100 : 0
-  const total = Math.max(subtotal - disc + tax, 0)
-  const maxUseAdvance = Math.min(availableAdvance, total)
-  const advUsed = Math.min(Math.max(Number(useAdvance) || 0, 0), maxUseAdvance)
   const hasCustomerTarget = Boolean(selectedParty || np?.name?.trim())
-  const advAdded = hasCustomerTarget ? Math.max(Number(addAdvance) || 0, 0) : 0
-  const netPayable = Math.max(total - advUsed, 0)
-  const paid = status === 'paid' ? netPayable : status === 'unpaid' ? 0 : Math.min(Math.max(Number(partial) || 0, 0), netPayable)
-  const outstanding = Math.max(netPayable - paid, 0)
+  const { subtotal, disc, tax, total, maxUseAdvance, advUsed, advAdded, netPayable, paid, outstanding } = invoiceTotals({
+    rows: cart, customer: hasCustomerTarget, availableAdvance,
+    discount, taxEnabled, taxRate, useAdvance, addAdvance, status, partial,
+  })
   const receivedNum = Number(cashReceived) || 0
-  const changeToReturn = method === 'cash' && status === 'paid' && receivedNum > netPayable ? receivedNum - netPayable : 0
+  const toCollect = cents(netPayable + advAdded)
+  const changeToReturn = method === 'cash' && status === 'paid' && receivedNum > toCollect ? cents(receivedNum - toCollect) : 0
 
   const totalUnits = cart.reduce((s, r) => s + (Number(r.qty) || 0), 0)
 
@@ -239,7 +174,7 @@ export default function PosSaleForm({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        if (cart.length > 0 && !pending && !redirecting && key) {
+        if (cart.length > 0 && !scanning && !pending && !redirecting && key) {
           e.preventDefault()
           formRef.current?.requestSubmit()
         }
@@ -253,10 +188,10 @@ export default function PosSaleForm({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [cart.length, pending, redirecting, key])
+  }, [cart.length, pending, redirecting, key, scanning])
 
   return (
-    <form ref={formRef} action={formAction} className="space-y-4">
+    <form ref={formRef} onSubmit={e => { if (scanning) e.preventDefault() }} action={formAction} className="space-y-4">
       <input type="hidden" name="payload" value={payload} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -267,7 +202,7 @@ export default function PosSaleForm({
         <div className="flex items-center gap-3">
           <span className="hidden text-xs text-slate-500 dark:text-slate-400 lg:inline">
             Shortcuts: <kbd className="rounded border px-1 py-0.5 font-mono text-[10px]">/</kbd> search ·{' '}
-            <kbd className="rounded border px-1 py-0.5 font-mono text-[10px]">Enter</kbd> add ·{' '}
+            <kbd className="rounded border px-1 py-0.5 font-mono text-[10px]">Enter</kbd> scan code ·{' '}
             <kbd className="rounded border px-1 py-0.5 font-mono text-[10px]">Ctrl+Enter</kbd> save
           </span>
           <Link href="/sales" prefetch={false} className="btn-outline">
@@ -277,146 +212,17 @@ export default function PosSaleForm({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-        {/* Left: Product Search & Grid */}
-        <div className="space-y-3 lg:col-span-7 xl:col-span-8">
-          <div className="relative">
-            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              ref={searchRef}
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  const first = visibleProducts.find((p) => canAddProduct(p, 1))
-                  if (first) {
-                    addToCart(first)
-                    setSearch('')
-                  }
-                }
-              }}
-              placeholder="Search product or scan barcode…"
-              className="input h-11 pl-10 pr-9"
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {frequentIds.length > 0 && (
-              <button
-                type="button"
-                onClick={() => { setTab('frequent'); setSearch('') }}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  tab === 'frequent' && !search
-                    ? 'bg-[#4c0bb0] text-white'
-                    : 'border bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
-              >
-                Frequent
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => { setTab('all'); setSearch('') }}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                tab === 'all' && !search
-                  ? 'bg-[#4c0bb0] text-white'
-                  : 'border bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              All
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => { setTab(cat.id); setSearch('') }}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  tab === cat.id && !search
-                    ? 'bg-[#4c0bb0] text-white'
-                    : 'border bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
-
-          {visibleProducts.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
-              {visibleProducts.map((p) => {
-                const stock = Number(p.current_stock ?? 0)
-                const inCart = cartQtyMap.get(p.id) ?? 0
-                const out = !allowNegativeStock && stock <= 0
-                const maxed = !allowNegativeStock && inCart >= stock
-                const low = stock > 0 && p.stock_status === 'low'
-
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    disabled={out || maxed}
-                    onClick={() => addToCart(p)}
-                    className={`card relative flex flex-col justify-between p-3.5 text-left transition-all ${
-                      out
-                        ? 'cursor-not-allowed opacity-45'
-                        : maxed
-                          ? 'cursor-not-allowed border-amber-400/70'
-                          : 'hover:border-brand/60 hover:shadow active:scale-[0.99]'
-                    } ${inCart > 0 ? 'ring-1 ring-brand border-brand' : ''}`}
-                  >
-                    {inCart > 0 && (
-                      <span className="absolute right-2 top-2 rounded-full bg-[#4c0bb0] px-2 py-0.5 text-[10px] font-bold text-white">
-                        ×{inCart}
-                      </span>
-                    )}
-                    <div className="pr-7 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
-                      {p.name}
-                    </div>
-                    <div className="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {p.sku}
-                    </div>
-                    <div className="mt-2.5 text-base font-bold text-brand dark:text-violet-300">
-                      {money(p.selling_price)}
-                    </div>
-                    <div
-                      className={`mt-0.5 text-xs ${
-                        out
-                          ? 'text-slate-500 dark:text-slate-400'
-                          : low
-                            ? 'font-medium text-amber-600 dark:text-amber-400'
-                            : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      {out ? 'Out of stock' : low ? `Low: ${num(stock)} left` : `${num(stock)} in stock`}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="card p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              No matching products found.
-            </div>
-          )}
-        </div>
+        <SaleCatalog onScanning={setScanning} products={products} categories={categories} searchRef={searchRef}
+          cartQtyMap={cartQtyMap} addToCart={addToCart} allowNegativeStock={allowNegativeStock} />
 
         {/* Right: Customer, Cart & Checkout */}
         <div ref={cartRef} className="card space-y-4 p-4 sm:p-5 lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4">
           {/* Customer selector */}
           <div className="space-y-2">
+          {!np && <input aria-label="Find party by name or phone" className="input mb-2" placeholder="Find by name or phone" value={choices.query} onChange={e => choices.setQuery(e.target.value)} />}
+          {choices.failed && <p role="alert" className="text-sm text-red-600">Could not refresh matches. Try again.</p>}
             <div className="flex gap-2">
-              <select
+              <select aria-label="Select party"
                 value={party}
                 onChange={(e) => {
                   setParty(e.target.value)
@@ -647,7 +453,7 @@ export default function PosSaleForm({
                     type="number"
                     min="0"
                     step="0.01"
-                    placeholder={String(netPayable || 0)}
+                    placeholder={String(toCollect || 0)}
                     value={cashReceived}
                     onChange={(e) => setCashReceived(e.target.value)}
                     className="input h-7 w-20 py-0.5 text-xs"
@@ -681,7 +487,7 @@ export default function PosSaleForm({
                   </div>
                   <div>
                     <label className="label">Payment Status</label>
-                    <select className="input h-9 text-xs" value={status} onChange={(e) => setStatus(e.target.value as any)}>
+                    <select className="input h-9 text-xs" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
                       <option value="paid">Paid</option>
                       <option value="partial">Partially Paid</option>
                       <option value="unpaid">Unpaid</option>
@@ -744,7 +550,7 @@ export default function PosSaleForm({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="label">Other Method</label>
-                    <select className="input h-9 text-xs" value={method} onChange={(e) => setMethod(e.target.value as any)}>
+                    <select className="input h-9 text-xs" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
                       <option value="cash">Cash</option>
                       <option value="upi">UPI</option>
                       <option value="card">Card</option>
@@ -761,21 +567,23 @@ export default function PosSaleForm({
             )}
           </div>
 
-          {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
+          {state?.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
 
           <div className="space-y-2">
             <button
               type="submit"
               className="btn h-11 w-full text-base"
-              disabled={pending || redirecting || cart.length === 0 || (!key)}
+              disabled={scanning || pending || redirecting || cart.length === 0 || (!key)}
             >
-              {pending ? 'Saving…' : redirecting ? 'Opening…' : `Save Sale · ${money(netPayable)}`}
+              {pending ? 'Saving…' : redirecting ? 'Opening…' : `Save Sale · ${money(total)}`}
             </button>
             <button
               type="button"
-              disabled={cart.length === 0 && disc === 0}
+              disabled={scanning || (cart.length === 0 && disc === 0)}
               onClick={() => {
+                if (cart.length && !confirm('Clear all items from this sale?')) return
                 setCart([])
+                setProdMap(new Map())
                 setDiscount('0')
                 setCashReceived('')
                 setPartial('')
@@ -799,7 +607,7 @@ export default function PosSaleForm({
             className="btn flex w-full items-center justify-between shadow-lg"
           >
             <span className="flex items-center gap-2"><ShoppingBag size={16} />{cart.length} items ({num(totalUnits)} qty)</span>
-            <span>Checkout · {money(netPayable)}</span>
+            <span>Checkout · {money(toCollect)}</span>
           </button>
         </div>
       )}

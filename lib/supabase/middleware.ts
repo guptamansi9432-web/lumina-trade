@@ -1,3 +1,4 @@
+import { POS_PATH } from '@/lib/navigation'
 import { createServerClient, type SetAllCookies } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 const PUBLIC = ['/login', '/register', '/forgot-password', '/reset-password', '/auth']
@@ -26,6 +27,10 @@ export async function updateSession(req: NextRequest) {
   const { data } = await supabase.auth.getClaims()
   const claims = data?.claims
   if (!claims && !isPublic) return NextResponse.redirect(new URL('/login', req.url))
-  if (claims && (path === '/' || path === '/login' || path === '/register')) return NextResponse.redirect(new URL('/dashboard', req.url))
+  if (claims && (path === '/' || path === '/login' || path === '/register')) {
+    const redirect = NextResponse.redirect(new URL(POS_PATH, req.url))
+    for (const cookie of res.cookies.getAll()) redirect.cookies.set(cookie)
+    return redirect
+  }
   return res
 }

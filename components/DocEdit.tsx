@@ -1,26 +1,23 @@
 import { notFound, redirect } from 'next/navigation'
 import DocForm, { type DocInitial } from '@/components/DocForm'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, requireResults } from '@/lib/supabase/server'
 import { DOC, type Kind } from '@/lib/docs'
 import { dateStr } from '@/lib/utils'
 import { updatePurchase, updateSale } from '@/app/(app)/doc-actions'
 
 export default async function DocEdit({ kind, id }: { kind: Kind; id: string }) {
   const c = DOC[kind], supabase = await createClient()
-  const [{ data: doc }, { data: parties }, { data: products }, { data: profile }] = await Promise.all([
+  const [{ data: doc }, { data: profile }] = await Promise.all([
     supabase.from(c.table).select(`*, ${c.itemsTable}(product_id, quantity, unit_price)`).eq('id', id).maybeSingle(),
-    kind === 'sale'
-      ? supabase.from('customers').select('id,name,mobile,advance_balance').is('deleted_at', null).order('name')
-      : supabase.from('suppliers').select('id,name').is('deleted_at', null).order('name'),
-    supabase.from('products').select('id,name,sku,unit,selling_price,purchase_price,current_stock').is('deleted_at', null).order('name'),
     supabase.from('profiles').select('role,tax_enabled,tax_rate').single(),
-  ])
+  ]).then(requireResults)
   if (!doc) notFound()
   const d: any = doc
   if (d.status === 'cancelled') redirect(`${c.base}/${id}`)
 
   const initial: DocInitial = {
     id: d.id,
+    version: d.version,
     party_id: d[c.partyFk] ?? null,
     items: (d[c.itemsTable] ?? []).map((it: any) => ({
       product_id: it.product_id,
@@ -41,13 +38,18 @@ export default async function DocEdit({ kind, id }: { kind: Kind; id: string }) 
     notes: d.notes ?? null,
   }
 
+  const [{ data: parties }, { data: products }] = await Promise.all([
+    supabase.rpc('party_search', { p_kind: kind, p_selected: initial.party_id }),
+    supabase.from('products').select('id,name,sku,unit,selling_price,purchase_price,current_stock')
+      .in('id', initial.items.map(item => item.product_id)),
+  ]).then(requireResults)
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Edit {c.noun} <span className="font-mono text-lg text-slate-500 dark:text-slate-400">{d[c.ref]}</span></h1>
       <DocForm
         kind={kind}
         parties={parties ?? []}
-        products={(products ?? []) as any}
+        products={products ?? []}
         taxEnabled={!!profile?.tax_enabled}
         taxRate={Number(profile?.tax_rate ?? 0)}
         canEditPrice={profile?.role !== 'staff'}

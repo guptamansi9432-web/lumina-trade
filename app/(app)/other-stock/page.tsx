@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Trash2, Layers, PackageCheck, IndianRupee } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, readAll, requireResults } from '@/lib/supabase/server'
 import { clean, fmtDate, money, num, PAGE, pageSize, qs } from '@/lib/utils'
 import { Empty, Pager, Th } from '@/components/ui'
 import ActionButton from '@/components/ActionButton'
@@ -27,7 +27,7 @@ export default async function OtherStockPage({ searchParams }: { searchParams: P
     const { data: matchedProds } = await supabase
       .from('products')
       .select('id')
-      .or(`name.ilike.%${s}%,sku.ilike.%${s}%`)
+      .or(`name.ilike.%${s}%,sku.ilike.%${s}%`).throwOnError()
     const ids = (matchedProds ?? []).map((p) => p.id)
     q = q.or(`owner_name.ilike.%${s}%${ids.length ? `,product_id.in.(${ids.join(',')})` : ''}`)
   }
@@ -40,11 +40,10 @@ export default async function OtherStockPage({ searchParams }: { searchParams: P
       .is('deleted_at', null)
       .gt('current_stock', 0)
       .order('name'),
-    supabase
-      .from('other_stock')
-      .select('product_id, owner_name, remaining_qty, sold_qty, sold_amount, status')
-      .in('status', ['active', 'sold_out']),
-  ])
+    readAll(supabase.from('other_stock')
+      .select('product_id, owner_name, remaining_qty, sold_qty, sold_amount, status', { count: 'exact' })
+      .in('status', ['active', 'sold_out']).order('id')),
+  ]).then(requireResults)
 
   const all = summaryRows ?? []
   const allocatedByProduct: Record<string, number> = {}

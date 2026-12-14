@@ -2,23 +2,31 @@
   "name": "lumina-trade",
   "private": true,
   "scripts": {
+    "test": "node scripts/test-invoices.mjs && node scripts/test-receipts.mjs && node supabase/tests/run.mjs",
+    "typecheck": "tsc --noEmit --incremental false",
     "dev": "next dev --turbopack",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "types": "node scripts/types.mjs",
+    "predev": "node scripts/prepare-ocr.mjs",
+    "prebuild": "node scripts/prepare-ocr.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "jspdf": "^2.5.2",
+    "jspdf-autotable": "^3.8.4",
     "lucide-react": "^0.460.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "zod": "^3.23.8",
-    "jspdf": "^2.5.2",
-    "jspdf-autotable": "^3.8.4",
-    "xlsx": "^0.18.5"
+    "tesseract.js": "^6.0.1",
+    "xlsx": "^0.18.5",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.15",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

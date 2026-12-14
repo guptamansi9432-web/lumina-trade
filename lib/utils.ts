@@ -59,3 +59,10 @@ export const uniqueSku = (base: string, existing: Iterable<string>) => {
   while (taken.has(`${cleanBase}-${i}`.toLowerCase())) i += 1
   return `${cleanBase}-${i}`
 }
+
+export function validPeriod(from: string, to: string) {
+  return from <= to && [from, to].every((day) => {
+    const date = new Date(day + 'T00:00:00Z')
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(date.getTime()) && date.toISOString().startsWith(day)
+  })
+}

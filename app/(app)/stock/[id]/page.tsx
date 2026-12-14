@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { readAll, requireResults, createClient } from '@/lib/supabase/server'
 import { money, num, fmtDate, safeReturn } from '@/lib/utils'
 import AdjustForm from '@/components/AdjustForm'
 import { TypeBadge } from '@/components/ui'
@@ -8,7 +8,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [{ id }, { returnTo }, supabase] = await Promise.all([params, searchParams, createClient()])
   const backHref = safeReturn(returnTo, '/stock')
   const [{ data: p }, { data: mv }] = await Promise.all([supabase.from('products').select('*, categories(name)').eq('id', id).maybeSingle(),
-    supabase.from('stock_movements').select('*').eq('product_id', id).order('created_at', { ascending: false }).limit(300)])
+    readAll(supabase.from('stock_movements').select('*', { count: 'exact' }).eq('product_id', id).order('created_at', { ascending: false }).order('id'))]).then(requireResults)
   if (!p) notFound()
   const m = mv ?? [], sumOf = (t: string[], sign = 1) => m.filter((x) => t.includes(x.movement_type)).reduce((s, x) => s + sign * Number(x.quantity_change), 0)
   const groups: [string, string[]][] = [['Purchase History', ['purchase', 'purchase_return']], ['Sales History', ['sale', 'sale_return']], ['Stock Adjustment History', ['opening', 'stock_in', 'stock_out', 'adjustment']]]

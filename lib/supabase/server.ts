@@ -35,3 +35,31 @@ export const getAuthClaims = cache(async () => {
   const { data } = await supabase.auth.getClaims()
   return data?.claims ?? null
 })
+
+// Supabase resolves failed requests with an error field. Check each result
+// before rendering balances, loading form defaults or building an export.
+export function requireResults<T extends { data: unknown; error?: unknown }[]>(results: T): T {
+  for (const result of results) {
+    if (result.error) throw new Error('Database query failed', { cause: result.error })
+  }
+  return results
+}
+
+// Use with count: 'exact' and a unique final sort column. A server can cap
+// responses below our page size, so advance by the actual number returned.
+export async function readAll<T>(query: {
+  range(from: number, to: number): PromiseLike<{ data: T[] | null; error: unknown; count: number | null }>
+}) {
+  const rows: T[] = []
+  let expected: number | null = null
+  do {
+    const { data, error, count } = await query.range(rows.length, rows.length + 999)
+    if (error || !data || count === null) throw new Error('Incomplete database response', { cause: error })
+    if ((expected !== null && count !== expected) || (!data.length && rows.length < count)) {
+      throw new Error('Data changed while loading the report')
+    }
+    expected = count
+    rows.push(...data)
+  } while (rows.length < expected)
+  return { data: rows }
+}

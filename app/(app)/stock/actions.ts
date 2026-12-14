@@ -1,6 +1,7 @@
 'use server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
+import { barcode, productRow } from '@/lib/import-products'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { PRODUCT_UNITS } from '@/lib/units'
@@ -13,6 +14,8 @@ const schema = z.object({
   name: z.string().trim().min(1, 'Product name is required'),
   sku: z.string().trim().optional().default(''),
   category_id: z.string().uuid('Select a valid category').or(z.literal('')).optional(),
+  barcode: barcode.transform(value => value || null),
+  image_url: z.string().max(80000).regex(/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/, 'Wait for the photo to finish loading').or(z.string().url().startsWith('https://')).or(z.literal('')).transform(value => value || null),
   description: z.string().optional(),
   unit: z
     .string()
@@ -82,7 +85,7 @@ export async function saveProduct(_: ProductState, fd: FormData): Promise<Produc
       .from('products')
       .update({ ...rest, sku, category_id: catId, updated_at: new Date().toISOString() })
       .eq('id', id)
-    if (error) return { error: error.code === '23505' ? 'That SKU already exists.' : error.message }
+    if (error) return { error: error.code === '23505' ? 'That SKU or barcode already exists.' : error.message }
 
     if (typeof current_stock === 'number') {
       const delta = Number((current_stock - Number(existing.current_stock)).toFixed(3))
@@ -102,7 +105,7 @@ export async function saveProduct(_: ProductState, fd: FormData): Promise<Produc
   } else {
     // opening stock is only set on create; afterwards stock changes go through the ledger
     const { error } = await supabase.from('products').insert({ ...rest, sku, opening_stock, category_id: catId })
-    if (error) return { error: error.code === '23505' ? 'That SKU already exists.' : error.message }
+    if (error) return { error: error.code === '23505' ? 'That SKU or barcode already exists.' : error.message }
   }
 
   const returnTo = safeReturn(fd.get('returnTo'), '/stock')
@@ -118,4 +121,15 @@ export async function adjustStock(_: { error?: string; message?: string } | unde
   if (error) return { error: error.message }
   revalidatePath(`/stock/${id}`); revalidatePath('/stock'); revalidatePath('/dashboard')
   return { message: 'Stock updated' }
+}
+
+export async function importProducts(rows: unknown) {
+  const parsed = z.array(productRow).min(1).max(500).safeParse(rows)
+  if (!parsed.success) return { error: 'Check the product fields and import up to 500 rows.' }
+  const { data, error } = await (await createClient()).rpc('import_products', { p_rows: parsed.data })
+  if (error) return { error: error.code === '23505' ? 'An SKU or barcode already exists. No rows were imported.' : error.message }
+  revalidatePath('/stock', 'layout')
+  revalidatePath('/dashboard')
+  revalidatePath('/sales/new')
+  return { count: Number(data) }
 }
