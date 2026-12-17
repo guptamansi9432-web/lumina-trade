@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ScanLine } from 'lucide-react'
+import { Camera, ScanLine } from 'lucide-react'
 import { parseReceipt, type Receipt } from '@/lib/receipt'
 import { createClient } from '@/lib/supabase/client'
 import { money } from '@/lib/utils'
@@ -70,6 +70,7 @@ export default function BillUpload({ onApply, disabled }: { onApply: (draft: Bil
   const [text, setText] = useState('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const camera = useRef<HTMLInputElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const latest = useRef({ onApply, disabled })
   useEffect(() => { latest.current = { onApply, disabled } }, [onApply, disabled])
@@ -77,6 +78,12 @@ export default function BillUpload({ onApply, disabled }: { onApply: (draft: Bil
   useEffect(() => () => { active.current?.abort() }, [])
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo) }, [photo])
   const bill = useMemo(() => parseReceipt(text), [text])
+
+  function choosePhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (file) void scan(file)
+  }
 
   async function scan(file: File) {
     setError('')
@@ -113,14 +120,17 @@ export default function BillUpload({ onApply, disabled }: { onApply: (draft: Bil
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="font-semibold">Scan a purchase bill</h2>
         <p className="text-sm text-slate-500">Use a straight, well-lit photo of a printed English bill. The photo stays on this device.</p></div>
-      <input hidden type="file" accept="image/*" ref={input} onChange={e => {
-        const file = e.target.files?.[0]
-        e.target.value = ''
-        if (file) void scan(file)
-      }} />
-      <button type="button" className="btn-outline" disabled={disabled || !!busy} onClick={() => input.current?.click()}>
-        <ScanLine size={17} />{photo ? 'Choose another photo' : 'Upload bill photo'}
-      </button>
+      <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={choosePhoto} />
+      <input hidden type="file" accept="image/*" ref={input} onChange={choosePhoto} />
+      <div className="grid w-full grid-cols-2 gap-2 md:block md:w-auto">
+        <button type="button" className="btn px-2 md:hidden" disabled={disabled || !!busy} onClick={() => camera.current?.click()}>
+          <Camera size={17} />{photo ? 'Retake' : 'Take photo'}
+        </button>
+        <button type="button" className="btn-outline max-md:px-2" disabled={disabled || !!busy} onClick={() => input.current?.click()}>
+          <ScanLine size={17} /><span className="md:hidden">Gallery</span>
+          <span className="hidden md:inline">{photo ? 'Choose another photo' : 'Upload bill photo'}</span>
+        </button>
+      </div>
     </div>
     {busy && <p role="status" className="text-sm">{busy}</p>}
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -133,7 +143,7 @@ export default function BillUpload({ onApply, disabled }: { onApply: (draft: Bil
         <details><summary className="cursor-pointer text-brand">Review or correct scanned text</summary>
           <textarea aria-label="Scanned bill text" className="input mt-2 h-48 font-mono text-xs" rows={9} value={text} onChange={e => setText(e.target.value)} />
         </details>
-        {bill.items.length ? <button type="button" className="btn" disabled={disabled} onClick={apply}>Fill purchase for review</button>
+        {bill.items.length ? <button type="button" className="btn max-md:w-full" disabled={disabled} onClick={apply}>Fill purchase for review</button>
           : <p>No items detected. Try a closer photo or correct the text using one item per line, e.g. Rice 2 50 100.</p>}
       </div>}
     </div>}

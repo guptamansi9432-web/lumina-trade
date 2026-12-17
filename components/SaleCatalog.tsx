@@ -62,8 +62,8 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
   }
 
   return (
-    <div className="space-y-3 lg:col-span-7 xl:col-span-8">
-      <div className="relative">
+    <div className="space-y-3">
+      <div className="relative max-md:sticky max-md:top-[3.75rem] max-md:z-10">
         <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
         <input
           ref={searchRef}
@@ -91,7 +91,7 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
         )}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex gap-1.5 max-lg:overflow-x-auto max-lg:py-1 max-lg:[&>button]:min-h-11 max-lg:[&>button]:shrink-0 lg:flex-wrap">
         {products.length > 0 && (
           <button
             type="button"
@@ -150,7 +150,7 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
                 type="button"
                 disabled={out || maxed}
                 onClick={() => addToCart(p)}
-                className={`card relative flex flex-col justify-between p-3.5 text-left transition-all ${
+                className={`card relative flex min-w-0 flex-col justify-between p-3.5 text-left transition-all ${
                   out
                     ? 'cursor-not-allowed opacity-45'
                     : maxed
@@ -164,13 +164,13 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
                     ×{inCart}
                   </span>
                 )}
-                <div className="pr-7 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
+                <div className="max-w-full break-words pr-7 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
                   {p.name}
                 </div>
-                <div className="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                <div className="mt-1 max-w-full font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {p.sku}
                 </div>
-                <div className="mt-2.5 text-base font-bold text-brand dark:text-violet-300">
+                <div className="mt-2.5 max-w-full break-words text-base font-bold text-brand dark:text-violet-300">
                   {money(p.selling_price)}
                 </div>
                 <div

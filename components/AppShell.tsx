@@ -47,15 +47,15 @@ export default function AppShell({
             </button>
             <Link href={POS_PATH} aria-label="Apna Mart — New Sale" prefetch={false} className="flex items-center gap-2">
               <div className="rounded-lg bg-[#4c0bb0] p-1.5 text-white"><Lightbulb size={16} /></div>
-              <span className="font-bold tracking-tight">Apna Mart</span>
+              <span className="hidden font-bold tracking-tight min-[460px]:inline">Apna Mart</span>
             </Link>
           </div>
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3 max-md:[&>div]:min-w-0">
             <StockAlerts /><ThemeToggle />
             {userSlot}
           </div>
         </header>
-        <div className="p-4 pb-24 md:p-8">{children}</div>
+        <div className="p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-8">{children}</div>
       </main>
 
       {open && (

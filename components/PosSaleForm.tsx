@@ -40,6 +40,8 @@ export default function PosSaleForm({
   const router = useRouter()
   const searchRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  const catalogRef = useRef<HTMLDivElement>(null)
+  const paymentRef = useRef<HTMLDivElement>(null)
   const cartRef = useRef<HTMLDivElement>(null)
 
   const [state, formAction, pending] = useActionState(createSale, undefined)
@@ -211,15 +213,37 @@ export default function PosSaleForm({
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-        <SaleCatalog onScanning={setScanning} products={products} categories={categories} searchRef={searchRef}
-          cartQtyMap={cartQtyMap} addToCart={addToCart} allowNegativeStock={allowNegativeStock} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div ref={catalogRef} className="min-w-0 scroll-mt-20 lg:col-span-7 xl:col-span-8">
+          <SaleCatalog onScanning={setScanning} products={products} categories={categories} searchRef={searchRef}
+            cartQtyMap={cartQtyMap} addToCart={addToCart} allowNegativeStock={allowNegativeStock} />
+
+          {/* Mobile quick cart bar */}
+          {cart.length > 0 && (
+            <div className="sticky bottom-3 z-10 mt-3 max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden">
+              <button
+                type="button"
+                onClick={() => cartRef.current?.scrollIntoView({ block: 'start' })}
+                className="btn min-h-12 w-full flex-wrap justify-between px-3 shadow-lg"
+              >
+                <span className="flex items-center gap-2"><ShoppingBag size={16} />{cart.length} {cart.length === 1 ? 'item' : 'items'}</span>
+                <span>Checkout · {money(toCollect)}</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Right: Customer, Cart & Checkout */}
-        <div ref={cartRef} className="card space-y-4 p-4 sm:p-5 lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4">
+        <div ref={cartRef} className="card min-w-0 scroll-mt-20 space-y-4 p-4 sm:p-5 lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4">
+          <div className="flex items-center justify-between lg:hidden">
+            <h2 className="font-semibold">Checkout</h2>
+            <button type="button" className="btn-outline" onClick={() => catalogRef.current?.scrollIntoView()}>
+              <Plus size={16} />Add products
+            </button>
+          </div>
           {/* Customer selector */}
           <div className="space-y-2">
-          {!np && <input aria-label="Find party by name or phone" className="input mb-2" placeholder="Find by name or phone" value={choices.query} onChange={e => choices.setQuery(e.target.value)} />}
+          {!np && <input aria-label="Find party by name or phone" className="input mb-2" placeholder="Find customer by name or phone" value={choices.query} onChange={e => choices.setQuery(e.target.value)} />}
           {choices.failed && <p role="alert" className="text-sm text-red-600">Could not refresh matches. Try again.</p>}
             <div className="flex gap-2">
               <select aria-label="Select party"
@@ -266,7 +290,7 @@ export default function PosSaleForm({
                   />
                   <input
                     className="input"
-                    placeholder="Mobile"
+                    inputMode="tel" placeholder="Mobile"
                     value={np.mobile}
                     onChange={(e) => setNp({ ...np, mobile: e.target.value })}
                   />
@@ -289,32 +313,36 @@ export default function PosSaleForm({
           {/* Cart header & rows */}
           <div className="border-t pt-3">
             <div className="mb-2 flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-              <span>Cart · {cart.length} items ({num(totalUnits)} qty)</span>
+              <span>Cart · {cart.length} {cart.length === 1 ? 'item' : 'items'} ({num(totalUnits)} qty)</span>
+              {cart.length > 2 && (
+                <button type="button" className="min-h-11 px-2 text-sm text-brand lg:hidden"
+                  onClick={() => paymentRef.current?.scrollIntoView()}>Payment ↓</button>
+              )}
             </div>
 
             {cart.length > 0 ? (
-              <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
+              <div className="space-y-2.5 lg:max-h-64 lg:overflow-y-auto lg:pr-1">
                 {cart.map((item) => {
                   const p = prodMap.get(item.product_id)
                   if (!p) return null
                   const lineTotal = (Number(item.qty) || 0) * (Number(item.price) || 0)
                   const maxStock = allowNegativeStock ? undefined : Number(p.current_stock)
                   return (
-                    <div key={item.product_id} className="flex items-center justify-between gap-2 rounded-lg border bg-slate-50/70 p-2.5 dark:bg-slate-800/40">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{p.name}</div>
+                    <div key={item.product_id} className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-lg border bg-slate-50/70 p-2.5 lg:flex lg:justify-between dark:bg-slate-800/40">
+                      <div className="col-span-2 min-w-0 flex-1 max-lg:pr-10">
+                        <div className="break-words lg:truncate text-sm font-medium">{p.name}</div>
                         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                          <span className="font-mono">{p.sku}</span>
+                          <span className="min-w-0 truncate font-mono">{p.sku}</span>
                           <span>·</span>
                           {canEditPrice ? (
                             <input
-                              type="number"
+                              type="number" inputMode="decimal"
                               min="0"
                               step="0.01"
                               aria-label={`Price for ${p.name}`}
                               value={item.price}
                               onChange={(e) => setCartItem(item.product_id, { price: e.target.value })}
-                              className="w-16 rounded border bg-white px-1.5 py-0.5 text-xs text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+                              className="h-11 w-24 shrink-0 rounded lg:h-auto lg:w-16 border bg-white px-1.5 py-0.5 text-xs text-slate-900 dark:bg-slate-900 dark:text-slate-100"
                             />
                           ) : (
                             <span>{money(item.price)}</span>
@@ -327,37 +355,37 @@ export default function PosSaleForm({
                           type="button"
                           aria-label="Decrease quantity"
                           onClick={() => stepQty(item.product_id, -1)}
-                          className="flex h-7 w-7 items-center justify-center rounded-md border bg-white text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                          className="flex h-11 w-11 lg:h-7 lg:w-7 items-center justify-center rounded-md border bg-white text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           <Minus size={13} />
                         </button>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           min="0.001"
                           max={maxStock}
                           step="any"
                           aria-label={`Quantity for ${p.name}`}
                           value={item.qty}
                           onChange={(e) => setCartItem(item.product_id, { qty: e.target.value })}
-                          className="h-7 w-12 rounded-md border bg-white text-center text-xs font-semibold dark:bg-slate-900"
+                          className="h-11 w-16 lg:h-7 lg:w-12 rounded-md border bg-white text-center text-xs font-semibold dark:bg-slate-900"
                         />
                         <button
                           type="button"
                           aria-label="Increase quantity"
                           disabled={!canAddProduct(p, 1)}
                           onClick={() => stepQty(item.product_id, 1)}
-                          className="flex h-7 w-7 items-center justify-center rounded-md border bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                          className="flex h-11 w-11 lg:h-7 lg:w-7 items-center justify-center rounded-md border bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           <Plus size={13} />
                         </button>
                       </div>
 
-                      <div className="w-16 text-right text-sm font-semibold">{money(lineTotal)}</div>
+                      <div className="min-w-0 break-words text-right lg:w-16 text-sm font-semibold">{money(lineTotal)}</div>
                       <button
                         type="button"
                         aria-label={`Remove ${p.name}`}
                         onClick={() => removeFromCart(item.product_id)}
-                        className="p-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                        className="max-lg:absolute max-lg:right-1 max-lg:top-1 p-3 lg:p-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                       >
                         <X size={14} />
                       </button>
@@ -367,13 +395,13 @@ export default function PosSaleForm({
               </div>
             ) : (
               <div className="rounded-lg border border-dashed py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                Tap products on the left or search to add items
+                Tap a product or search to add items
               </div>
             )}
           </div>
 
           {/* Totals */}
-          <div className="space-y-2 border-t pt-3 text-sm">
+          <div ref={paymentRef} className="scroll-mt-20 space-y-2 border-t pt-3 text-sm">
             <div className="flex justify-between text-slate-600 dark:text-slate-300">
               <span>Subtotal</span>
               <span>{money(subtotal)}</span>
@@ -381,7 +409,7 @@ export default function PosSaleForm({
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
               <span>Discount</span>
               <input
-                type="number"
+                type="number" inputMode="decimal"
                 min="0"
                 step="0.01"
                 aria-label="Discount"
@@ -426,6 +454,16 @@ export default function PosSaleForm({
             )}
           </div>
 
+          <div className="space-y-2 lg:hidden">
+            <div className="label">Payment status</div>
+            <div role="group" aria-label="Payment status" className="grid grid-cols-3 gap-2">
+              {([['paid', 'Paid'], ['partial', 'Partial'], ['unpaid', 'Unpaid']] as const).map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}
+                  className={status === value ? 'btn px-1' : 'btn-outline px-1'}>{label}</button>
+              ))}
+            </div>
+          </div>
+
           {/* Payment method quick pills */}
           <div className="space-y-2.5">
             <div className="grid grid-cols-3 gap-2">
@@ -433,8 +471,9 @@ export default function PosSaleForm({
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={method === m}
                   onClick={() => setMethod(m)}
-                  className={`rounded-lg border py-2 text-sm font-medium transition-colors ${
+                  className={`rounded-lg border py-2 text-sm font-medium transition-colors max-lg:min-h-11 ${
                     method === m
                       ? 'border-[#4c0bb0] bg-[#4c0bb0] text-white'
                       : 'bg-white text-slate-700 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
@@ -446,17 +485,17 @@ export default function PosSaleForm({
             </div>
 
             {method === 'cash' && status === 'paid' && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border bg-slate-50/70 px-3 py-2 text-xs dark:bg-slate-800/40">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-slate-50/70 px-3 py-2 text-xs dark:bg-slate-800/40">
                 <div className="flex items-center gap-2">
                   <span className="text-slate-500 dark:text-slate-400">Cash received</span>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     step="0.01"
                     placeholder={String(toCollect || 0)}
                     value={cashReceived}
                     onChange={(e) => setCashReceived(e.target.value)}
-                    className="input h-7 w-20 py-0.5 text-xs"
+                    className="input h-7 w-20 max-lg:w-28 py-0.5 text-xs"
                   />
                 </div>
                 <div className="text-right">
@@ -467,25 +506,34 @@ export default function PosSaleForm({
             )}
           </div>
 
+          {status === 'partial' && (
+            <label className="block">
+              <span className="label">Amount Paid</span>
+              <input type="number" inputMode="decimal" min="0" max={netPayable} step="0.01"
+                className="input" value={partial} onChange={e => setPartial(e.target.value)} />
+            </label>
+          )}
+
           {/* Expandable Date / Payment Status / Advance / Notes */}
           <div className="border-t pt-2">
             <button
               type="button"
               onClick={() => setShowMore((v) => !v)}
-              className="flex w-full items-center justify-between text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              aria-expanded={showMore}
+              className="flex w-full items-center justify-between max-lg:min-h-11 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             >
-              <span>Sale Date, Advance, Status &amp; Notes</span>
+              <span>Sale Date, Advance<span className="hidden lg:inline">, Status</span> &amp; Notes</span>
               {showMore ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
 
             {showMore && (
               <div className="mt-3 space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 lg:grid-cols-2">
                   <div>
                     <label className="label">Sale Date</label>
                     <input type="date" className="input h-9 text-xs" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
                   </div>
-                  <div>
+                  <div className="hidden lg:block">
                     <label className="label">Payment Status</label>
                     <select className="input h-9 text-xs" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
                       <option value="paid">Paid</option>
@@ -494,21 +542,6 @@ export default function PosSaleForm({
                     </select>
                   </div>
                 </div>
-
-                {status === 'partial' && (
-                  <div>
-                    <label className="label">Amount Paid</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max={netPayable}
-                      step="0.01"
-                      className="input h-9 text-xs"
-                      value={partial}
-                      onChange={(e) => setPartial(e.target.value)}
-                    />
-                  </div>
-                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -521,7 +554,7 @@ export default function PosSaleForm({
                       )}
                     </div>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       min="0"
                       max={maxUseAdvance}
                       step="0.01"
@@ -535,7 +568,7 @@ export default function PosSaleForm({
                   <div>
                     <label className="label">Add Advance</label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       min="0"
                       step="0.01"
                       disabled={!hasCustomerTarget}
@@ -598,19 +631,6 @@ export default function PosSaleForm({
         </div>
       </div>
 
-      {/* Mobile quick cart bar */}
-      {cart.length > 0 && (
-        <div className="fixed inset-x-4 bottom-16 z-20 md:hidden">
-          <button
-            type="button"
-            onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="btn flex w-full items-center justify-between shadow-lg"
-          >
-            <span className="flex items-center gap-2"><ShoppingBag size={16} />{cart.length} items ({num(totalUnits)} qty)</span>
-            <span>Checkout · {money(toCollect)}</span>
-          </button>
-        </div>
-      )}
     </form>
   )
 }

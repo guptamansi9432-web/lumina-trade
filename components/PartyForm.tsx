@@ -14,7 +14,7 @@ export default function PartyForm({ kind, party }: { kind: string; party?: Recor
   return (<form action={fa} className="card max-w-xl space-y-4 p-6">
     <input type="hidden" name="request_id" value={requestId} />
     <input type="hidden" name="kind" value={kind} />{party && <input type="hidden" name="id" value={party.id} />}
-    {[['name', 'Name'], ['mobile', 'Mobile Number'], ['email', 'Email']].map(([n, l]) => <div key={n}><label className="label">{l}</label><input name={n} defaultValue={party?.[n] ?? ''} className="input" /></div>)}
+    {[['name', 'Name'], ['mobile', 'Mobile Number'], ['email', 'Email']].map(([n, l]) => <div key={n}><label className="label">{l}</label><input name={n} inputMode={n === 'mobile' ? 'tel' : n === 'email' ? 'email' : undefined} defaultValue={party?.[n] ?? ''} className="input" /></div>)}
     <div><label className="label">Address</label><textarea name="address" rows={3} defaultValue={party?.address ?? ''} className="input" /></div>
     {isCustomer && (
       <div className="space-y-3 rounded-lg border bg-slate-50/70 p-4 dark:bg-slate-800/40">
@@ -29,7 +29,7 @@ export default function PartyForm({ kind, party }: { kind: string; party?: Recor
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label">Advance Amount</label>
-            <input name="advance_amount" type="number" step="0.01" min="0" placeholder="0.00" className="input" />
+            <input name="advance_amount" type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" className="input" />
           </div>
           <div>
             <label className="label">Payment Method</label>
@@ -49,5 +49,5 @@ export default function PartyForm({ kind, party }: { kind: string; party?: Recor
       </div>
     )}
     {s?.error && <p className="text-sm text-red-600 dark:text-red-400">{s.error}</p>}
-    <div className="flex gap-2"><button className="btn" disabled={pending || !requestId}>{pending ? 'Saving…' : 'Save'}</button><Link href={`/${kind}`} className="btn-outline">Cancel</Link></div></form>)
+    <div className="flex gap-2"><button className="btn max-md:flex-1" disabled={pending || !requestId}>{pending ? 'Saving…' : 'Save'}</button><Link href={`/${kind}`} className="btn-outline">Cancel</Link></div></form>)
 }

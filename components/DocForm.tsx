@@ -160,6 +160,7 @@ export default function DocForm({ kind, parties: initialParties, products: initi
     doc_date: docDate,
     key, notes,
   })
+  const unmatched = bill ? rows.filter(r => !r.product_id) : []
   const over = (r: Row) => {
     if (!sale || !r.product_id) return false
     const prod = byId(r.product_id)
@@ -175,15 +176,20 @@ export default function DocForm({ kind, parties: initialParties, products: initi
     <form id="purchase-review" onChange={() => setDirty(true)} onSubmit={e => {
       if (initial && (oldCashPaid > paid || initial.payment_method !== method || new FormData(e.currentTarget).has('refresh_costs'))
         && !confirm('Apply these changes to the invoice and its financial history?')) e.preventDefault()
-    }} action={formAction} className="scroll-mt-20 space-y-6">
+    }} action={formAction} className="scroll-mt-20 space-y-3 md:space-y-6">
+      <nav aria-label="Invoice sections" className="card sticky top-[3.75rem] z-20 grid grid-cols-3 divide-x text-sm font-semibold text-brand md:hidden">
+        <button type="button" className="min-h-11" onClick={() => document.getElementById('purchase-review')?.scrollIntoView()}>Details</button>
+        <button type="button" className="min-h-11" onClick={() => document.getElementById('invoice-items')?.scrollIntoView()}>Items</button>
+        <button type="button" className="min-h-11" onClick={() => document.getElementById('invoice-payment')?.scrollIntoView()}>Payment</button>
+      </nav>
       {bill && <div className="card space-y-1 p-4 text-sm" role="status">
         <b>Review the purchase before saving</b>
-        <p>Check quantities, units and prices against the photo. {rows.filter(r => !r.product_id).length} unmatched lines.</p>
+        <p>Check quantities, units and prices against the photo. {unmatched.length} unmatched lines.</p>
         {!party && !np && <p className="text-amber-700 dark:text-amber-400">Select a supplier or use New to add {bill.supplier || 'one'}.</p>}
         {!docDate && <p className="text-amber-700 dark:text-amber-400">Enter the purchase date.</p>}
       </div>}
       <input type="hidden" name="payload" value={payload} />
-      <div className="card grid gap-4 p-5 md:grid-cols-3">
+      <div className="card grid grid-cols-1 gap-3 p-3 md:grid-cols-3 md:gap-4 md:p-5">
         <div><label className="label">{sale ? 'Customer' : 'Supplier'}</label>
           {!np && <input aria-label="Find party by name or phone" className="input mb-2" placeholder="Find by name or phone" value={choices.query} onChange={e => choices.setQuery(e.target.value)} />}
           {choices.failed && <p role="alert" className="text-sm text-red-600">Could not refresh matches. Try again.</p>}
@@ -202,7 +208,7 @@ export default function DocForm({ kind, parties: initialParties, products: initi
           {np && <div className="mt-2 space-y-1.5">
             <div className="grid grid-cols-2 gap-2">
               <input className="input" placeholder="Name" value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} />
-              <input className="input" placeholder="Mobile" value={np.mobile} onChange={(e) => setNp({ ...np, mobile: e.target.value })} />
+              <input className="input" inputMode="tel" placeholder="Mobile" value={np.mobile} onChange={(e) => setNp({ ...np, mobile: e.target.value })} />
             </div>
             {matchedByMobile && (
               <p className="text-xs text-emerald-700 dark:text-emerald-400">
@@ -223,7 +229,11 @@ export default function DocForm({ kind, parties: initialParties, products: initi
         </div>
         <div><label className="label">Notes</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       </div>
-      <div className="card space-y-3 p-4 sm:p-5">
+      <div id="invoice-items" className="card scroll-mt-32 space-y-3 p-2 sm:p-5">
+        <div className="flex items-center justify-between px-1 py-1 text-sm font-semibold md:hidden">
+          <span>Items ({rows.filter(r => r.product_id).length})</span>
+          <span>Subtotal {money(subtotal)}</span>
+        </div>
         <div className="hidden grid-cols-12 gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 md:grid">
           <div className="col-span-5">Product</div>
           <div className="col-span-2">Qty</div>
@@ -232,12 +242,12 @@ export default function DocForm({ kind, parties: initialParties, products: initi
           <div className="col-span-1" />
         </div>
         <div className="space-y-3 md:space-y-2">
-          {rows.map((r) => (
-            <div key={r.k} className="grid grid-cols-2 gap-2 rounded-lg border p-3 md:grid-cols-12 md:items-start md:border-0 md:p-0">
+          {rows.map((r, index) => (
+            <div key={r.k} id={`invoice-line-${r.k}`} className="grid scroll-mt-32 grid-cols-2 gap-2 rounded-lg border p-3 md:grid-cols-12 md:items-start md:border-0 md:p-0">
               <div className="col-span-2 md:col-span-5">
-                <label className="label md:hidden">Product</label>
+                <label className="label md:hidden">Product {index + 1}</label>
                 <ProductSelect suggestion={r.suggestion} products={products} value={r.product_id} sale={sale} remote onChange={(id, p) => pick(r.k, id, p)} />
-                {r.printed && <p className="mt-1 text-xs">Bill · {r.printed}
+                {r.printed && <p className="mt-1 break-words text-xs">Bill · {r.printed}
                   {!r.product_id && <strong className="text-amber-700 dark:text-amber-400"> · Select product</strong>}
                   {r.uncertain && <strong className="text-amber-700 dark:text-amber-400"> · Verify quantity and price</strong>}
                 </p>}
@@ -245,16 +255,16 @@ export default function DocForm({ kind, parties: initialParties, products: initi
               </div>
               <div className="col-span-1 md:col-span-2">
                 <label className="label md:hidden">Qty</label>
-                <input type="number" min="0" step="any" className="input" value={r.qty} onChange={(e) => setRow(r.k, { qty: e.target.value })} />
+                <input type="number" inputMode="decimal" min="0" step="any" className="input" value={r.qty} onChange={(e) => setRow(r.k, { qty: e.target.value })} />
               </div>
               <div className="col-span-1 md:col-span-2">
                 <label className="label md:hidden">{sale ? 'Selling' : 'Purchase'} price</label>
-                <input type="number" min="0" step="0.01" className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" disabled={sale && !canEditPrice} required={!!bill} value={r.price} onChange={(e) => setRow(r.k, { price: e.target.value })} />
+                <input type="number" inputMode="decimal" min="0" step="0.01" className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" disabled={sale && !canEditPrice} required={!!bill} value={r.price} onChange={(e) => setRow(r.k, { price: e.target.value })} />
               </div>
               <div className="col-span-2 flex items-center justify-between pt-1 text-sm md:col-span-2 md:justify-end md:pt-2">
                 <span className="text-slate-500 dark:text-slate-400 md:hidden">Line total</span>
                 <span className="font-medium">{money((Number(r.qty) || 0) * (Number(r.price) || 0))}</span>
-                {rows.length > 1 && <button type="button" aria-label="Remove" className="p-1.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 md:hidden" onClick={() => { setDirty(true); setRows(rows.filter((x) => x.k !== r.k)) }}><Trash2 size={16} /></button>}
+                {rows.length > 1 && <button type="button" aria-label={`Remove item ${index + 1}`} className="p-3 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 md:hidden" onClick={() => { setDirty(true); setRows(rows.filter((x) => x.k !== r.k)) }}><Trash2 size={16} /></button>}
               </div>
               <div className="hidden justify-end pt-2 md:col-span-1 md:flex">
                 {rows.length > 1 && <button type="button" aria-label="Remove" className="text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400" onClick={() => { setDirty(true); setRows(rows.filter((x) => x.k !== r.k)) }}><Trash2 size={16} /></button>}
@@ -264,8 +274,8 @@ export default function DocForm({ kind, parties: initialParties, products: initi
         </div>
         <button type="button" className="btn-outline w-full sm:w-auto" onClick={() => setRows([...rows, { k: Math.max(0,...rows.map(row => row.k)) + 1, product_id: '', qty: '1', price: '' }])}><Plus size={16} />Add item</button>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card space-y-4 p-5">
+      <div id="invoice-payment" className="grid scroll-mt-32 grid-cols-1 gap-3 md:gap-6 lg:grid-cols-2">
+        <div className="card space-y-4 p-3 md:p-5">
           <div><label className="label">Payment method</label><select required={!!bill} className="input" value={method} onChange={(e) => setMethod(e.target.value)}>
             {bill && <option value="">Choose method</option>}
             {['cash', 'upi', 'bank_transfer', 'card', 'other'].map((m) => <option key={m} value={m}>{m.replace('_', ' ').replace(/^\w/, (c) => c.toUpperCase())}</option>)}</select></div>
@@ -277,7 +287,7 @@ export default function DocForm({ kind, parties: initialParties, products: initi
           <div><label className="label">Payment status</label><select required={!!bill} className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
             {bill && <option value="">Choose payment status</option>}
             <option value="paid">Paid</option><option value="partial">Partially Paid</option><option value="unpaid">Unpaid</option></select></div>
-          {status === 'partial' && <div><label className="label">Amount paid</label><input type="number" min="0" max={netPayable} required={!!bill} step="0.01" className="input" value={partial} onChange={(e) => setPartial(e.target.value)} /></div>}
+          {status === 'partial' && <div><label className="label">Amount paid</label><input type="number" inputMode="decimal" min="0" max={netPayable} required={!!bill} step="0.01" className="input" value={partial} onChange={(e) => setPartial(e.target.value)} /></div>}
           {sale && (
             <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
               <div>
@@ -290,7 +300,7 @@ export default function DocForm({ kind, parties: initialParties, products: initi
                   )}
                 </div>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   min="0"
                   max={maxUseAdvance}
                   step="0.01"
@@ -307,7 +317,7 @@ export default function DocForm({ kind, parties: initialParties, products: initi
               <div>
                 <label className="label">Add Advance</label>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   min="0"
                   step="0.01"
                   disabled={!hasCustomerTarget}
@@ -323,12 +333,12 @@ export default function DocForm({ kind, parties: initialParties, products: initi
             </div>
           )}
         </div>
-        <div className="card space-y-2 p-5 text-sm">
+        <div className="card space-y-2 p-3 md:p-5 text-sm">
           <div className="flex justify-between"><span>Subtotal</span><b>{money(subtotal)}</b></div>
-          <div className="flex items-center justify-between"><span>Discount</span><input type="number" min="0" step="0.01" className="input w-32 text-right" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
-          {!sale && <div className="flex items-center justify-between"><span>Additional charges</span><input type="number" min="0" step="0.01" className="input w-32 text-right" value={charges} onChange={(e) => setCharges(e.target.value)} /></div>}
+          <div className="flex items-center justify-between"><span>Discount</span><input type="number" inputMode="decimal" min="0" step="0.01" className="input w-32 text-right" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
+          {!sale && <div className="flex items-center justify-between"><span>Additional charges</span><input type="number" inputMode="decimal" min="0" step="0.01" className="input w-32 text-right" value={charges} onChange={(e) => setCharges(e.target.value)} /></div>}
           {bill && <label className="flex items-center justify-between gap-2">Extra tax (exclude GST already in prices)
-            <input type="number" min="0" step="0.01" required className="input w-32 text-right" value={billTax} onChange={e => setBillTax(e.target.value)} />
+            <input type="number" inputMode="decimal" min="0" step="0.01" required className="input w-32 text-right" value={billTax} onChange={e => setBillTax(e.target.value)} />
           </label>}
           {!bill && (taxEnabled || tax > 0) && <div className="flex justify-between"><span>Tax{taxEnabled && !initial ? ` (${taxRate}%)` : ''}</span><b>{money(tax)}</b></div>}
           <div className="flex justify-between border-t pt-2 text-lg"><span>Grand total</span><b>{money(total)}</b></div>
@@ -369,13 +379,19 @@ export default function DocForm({ kind, parties: initialParties, products: initi
           </span>
         </label>
       )}
-      {bill && rows.some(r => !r.product_id) && <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">Select a product for each unmatched line or remove it before saving.</p>}
+      {unmatched.length > 0 && <div className="space-y-2">
+        <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">Select a product for each unmatched line or remove it before saving.</p>
+        <button type="button" className="btn-outline w-full md:hidden"
+          onClick={() => document.getElementById(`invoice-line-${unmatched[0].k}`)?.scrollIntoView()}>
+          Go to first unmatched item ({unmatched.length} left)
+        </button>
+      </div>}
       {bill && <label key={status + payload} className="flex items-center gap-2 text-sm">
-        <input type="checkbox" required />I checked the supplier, items, total and payment against the bill.
+        <input type="checkbox" className="size-5 shrink-0 accent-brand" required />I checked the supplier, items, total and payment against the bill.
       </label>}
       {state?.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
       <div className="flex gap-2">
-        <button className="btn" disabled={(!!bill && rows.some(r => !r.product_id)) || pending || redirecting || (!initial && !key)}>
+        <button className="btn max-md:flex-1" disabled={unmatched.length > 0 || pending || redirecting || (!initial && !key)}>
           {pending ? 'Saving…' : redirecting ? 'Opening…' : initial ? (sale ? 'Update Sale' : 'Update Purchase') : (sale ? 'Save Sale' : 'Save Purchase')}
         </button>
         <Link href={initial ? `${c.base}/${initial.id}` : c.base} className="btn-outline">Cancel</Link>

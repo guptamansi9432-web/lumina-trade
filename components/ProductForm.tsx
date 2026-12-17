@@ -55,7 +55,7 @@ export default function ProductForm({ product, categories, existingProducts = []
 
   const f = (name: string, label: string, opts: { type?: string; step?: string; disabled?: boolean } = {}) => (
     <div><label className="label">{label}</label>
-      <input name={name} type={opts.type ?? 'text'} step={opts.step} disabled={opts.disabled}
+      <input name={name} type={opts.type ?? 'text'} inputMode={opts.type === 'number' ? 'decimal' : undefined} step={opts.step} disabled={opts.disabled}
         defaultValue={product?.[name] ?? ''} className="input disabled:bg-slate-100 dark:disabled:bg-slate-800/60" /></div>
   )
   return (
@@ -159,7 +159,7 @@ export default function ProductForm({ product, categories, existingProducts = []
             </div>
             <input
               name="current_stock"
-              type="number"
+              type="number" inputMode="decimal"
               step="0.001"
               required
               value={stockVal}
@@ -183,7 +183,7 @@ export default function ProductForm({ product, categories, existingProducts = []
       <div><label className="label">Description</label>
         <textarea name="description" defaultValue={product?.description ?? ''} className="input" rows={3} /></div>
       {state?.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
-      <div className="flex gap-2"><button className="btn" disabled={pending}>{pending ? 'Saving…' : 'Save Product'}</button>
+      <div className="flex gap-2"><button className="btn max-md:flex-1" disabled={pending}>{pending ? 'Saving…' : 'Save Product'}</button>
         <Link href={backHref} className="btn-outline">Cancel</Link></div>
     </form>
   )
