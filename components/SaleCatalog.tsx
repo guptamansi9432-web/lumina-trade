@@ -15,6 +15,7 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
   onScanning: (active: boolean) => void
   allowNegativeStock: boolean
 }) {
+  const [compact, setCompact] = useState(false)
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<string>(products.length > 0 ? 'frequent' : 'all')
   const [scanMessage, setScanMessage] = useState('')
@@ -132,11 +133,17 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
         ))}
       </div>
 
-      <ScanButton onRead={scan} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <ScanButton onRead={scan} />
+        <button type="button" className={compact ? 'btn' : 'btn-outline'} aria-pressed={compact}
+          onClick={() => { setCompact(!compact); if (!compact && products.length) { setSearch(''); setTab('frequent') } }}>
+          Quick billing
+        </button>
+      </div>
       {scanMessage && <p className="text-sm" role="status">{scanMessage}</p>}
       {catalog.error && <button type="button" className="btn-outline" onClick={catalog.loadMore}>Search failed · Retry</button>}
       {visibleProducts.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+        <div className={compact ? 'grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-5' : 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4'}>
           {visibleProducts.map((p) => {
             const stock = Number(p.current_stock ?? 0)
             const inCart = cartQtyMap.get(p.id) ?? 0
@@ -150,7 +157,7 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
                 type="button"
                 disabled={out || maxed}
                 onClick={() => addToCart(p)}
-                className={`card relative flex min-w-0 flex-col justify-between p-3.5 text-left transition-all ${
+                className={`card relative flex min-w-0 flex-col justify-between ${compact ? 'p-2' : 'p-3.5'} text-left transition-all ${
                   out
                     ? 'cursor-not-allowed opacity-45'
                     : maxed
@@ -158,7 +165,7 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
                       : 'hover:border-brand/60 hover:shadow active:scale-[0.99]'
                 } ${inCart > 0 ? 'ring-1 ring-brand border-brand' : ''}`}
               >
-                {p.image_url && <img loading="lazy" alt="" src={p.image_url} className="mb-2 h-20 w-full rounded-lg bg-white object-contain" />}
+                {!compact && p.image_url && <img loading="lazy" alt="" src={p.image_url} className="mb-2 h-20 w-full rounded-lg bg-white object-contain" />}
                 {inCart > 0 && (
                   <span className="absolute right-2 top-2 rounded-full bg-[#4c0bb0] px-2 py-0.5 text-[10px] font-bold text-white">
                     ×{inCart}
@@ -170,7 +177,7 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
                 <div className="mt-1 max-w-full font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {p.sku}
                 </div>
-                <div className="mt-2.5 max-w-full break-words text-base font-bold text-brand dark:text-violet-300">
+                <div className={compact ? 'text-sm font-bold text-brand dark:text-violet-300' : 'mt-2.5 max-w-full break-words text-base font-bold text-brand dark:text-violet-300'}>
                   {money(p.selling_price)}
                 </div>
                 <div

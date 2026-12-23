@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { readPhoto } from '@/lib/read-photo'
 import { Camera, ScanLine } from 'lucide-react'
 import { parseReceipt, type Receipt } from '@/lib/receipt'
 import { createClient } from '@/lib/supabase/client'
@@ -29,40 +30,6 @@ async function matchBill(bill: Receipt, signal: AbortSignal): Promise<BillDraft>
     products.push(...batch)
   }
   return { ...bill, supplierId: suppliers?.length === 1 ? suppliers[0].id : '', products }
-}
-
-async function readPhoto(url: string, signal: AbortSignal, progress: (message: string) => void) {
-  const image = new Image()
-  image.src = url
-  await image.decode()
-  signal.throwIfAborted()
-  const canvas = document.createElement('canvas')
-  const scale = Math.min(2, 1800 / image.naturalWidth, 4400 / image.naturalHeight)
-  canvas.width = Math.round(image.naturalWidth * scale)
-  canvas.height = Math.round(image.naturalHeight * scale)
-  const ctx = canvas.getContext('2d', { alpha: false })!
-  ctx.fillStyle = 'white'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.filter = 'grayscale(1) contrast(125%)'
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-  const { createWorker, OEM, PSM } = await import('tesseract.js')
-  const worker = await createWorker('eng', OEM.LSTM_ONLY, {
-    workerPath: '/ocr/worker.min.js', corePath: '/ocr', langPath: '/ocr',
-    workerBlobURL: false,
-    logger: m => {
-      if (m.status === 'recognizing text') progress('Reading bill… ' + Math.round(m.progress * 100) + '%')
-    },
-  })
-  const stop = () => { void worker.terminate() }
-  try {
-    signal.throwIfAborted()
-    signal.addEventListener('abort', stop, { once: true })
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK })
-    return (await worker.recognize(canvas)).data.text.trim()
-  } finally {
-    signal.removeEventListener('abort', stop)
-    await worker.terminate()
-  }
 }
 
 export default function BillUpload({ onApply, disabled }: { onApply: (draft: BillDraft) => void; disabled: boolean }) {

@@ -6,7 +6,9 @@ import { PAGE, PAGE_SIZES } from '@/lib/utils'
 export default function PageSizeSelect({
   size,
   params,
+  unit,
 }: {
+  unit?: 'dates'
   size: number
   params: Record<string, string | undefined>
 }) {
@@ -23,7 +25,7 @@ export default function PageSizeSelect({
     <label className="inline-flex items-center gap-1.5 text-xs sm:text-sm">
       <span>Show</span>
       <select
-        aria-label="Rows per page"
+        aria-label={unit ? 'Dates per page' : 'Rows per page'}
         value={selected}
         disabled={navigating}
         onChange={(e) => {
@@ -48,7 +50,7 @@ export default function PageSizeSelect({
           </option>
         ))}
       </select>
-      <span>per page</span>
+      <span>{unit && 'dates '}per page</span>
     </label>
   )
 }

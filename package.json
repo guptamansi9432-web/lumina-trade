@@ -2,7 +2,7 @@
   "name": "lumina-trade",
   "private": true,
   "scripts": {
-    "test": "node scripts/test-invoices.mjs && node scripts/test-receipts.mjs && node supabase/tests/run.mjs",
+    "test": "node scripts/test-invoices.mjs && node scripts/test-receipts.mjs && node scripts/test-sale-entry.mjs && node scripts/test-document-days.mjs && node supabase/tests/run.mjs",
     "typecheck": "tsc --noEmit --incremental false",
     "dev": "next dev --turbopack",
     "build": "next build",

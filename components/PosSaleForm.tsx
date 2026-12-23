@@ -8,6 +8,8 @@ import { createSale } from '@/app/(app)/doc-actions'
 import { money, normPhone, num, todayStr } from '@/lib/utils'
 
 import { usePartyChoices, type CatalogItem as PosProduct } from './useCatalog'
+import SaleEntry from './SaleEntry'
+import type { SelectableProduct } from './ProductSelect'
 import SaleCatalog from './SaleCatalog'
 import { useUnsaved } from './useUnsaved'
 
@@ -23,6 +25,7 @@ type CartItem = {
 }
 
 export default function PosSaleForm({
+  vision,
   products,
   categories,
   taxEnabled,
@@ -30,6 +33,7 @@ export default function PosSaleForm({
   canEditPrice,
   allowNegativeStock,
 }: {
+  vision: boolean
   products: PosProduct[]
   categories: PosCategory[]
   taxEnabled: boolean
@@ -76,7 +80,7 @@ export default function PosSaleForm({
   const [notes, setNotes] = useState('')
   const [showMore, setShowMore] = useState(false)
 
-  const [prodMap, setProdMap] = useState(() => new Map<string, PosProduct>())
+  const [prodMap, setProdMap] = useState(() => new Map<string, SelectableProduct>())
   const choices = usePartyChoices('sale', [], party, np?.mobile)
   const parties = choices.rows
   useUnsaved(cart.length > 0 && !redirecting && !state?.redirectTo)
@@ -87,24 +91,24 @@ export default function PosSaleForm({
     return m
   }, [cart])
 
-  const canAddProduct = (p: PosProduct, delta = 1) => {
+  const canAddProduct = (p: SelectableProduct, delta = 1) => {
     if (allowNegativeStock) return true
     const inCart = cartQtyMap.get(p.id) ?? 0
-    return inCart + delta <= Number(p.current_stock)
+    return Number((inCart + delta).toFixed(3)) <= Number(p.current_stock)
   }
 
-  const addToCart = (p: PosProduct) => {
-    if (!canAddProduct(p, 1)) return
+  const addToCart = (p: SelectableProduct, qty = 1, price = p.selling_price) => {
+    if (!canAddProduct(p, qty)) return
     setProdMap(prev => new Map(prev).set(p.id, p))
     setCart((prev) => {
       const idx = prev.findIndex((x) => x.product_id === p.id)
       if (idx >= 0) {
-        if (!allowNegativeStock && Number(prev[idx].qty) + 1 > p.current_stock) return prev
+        if (!allowNegativeStock && Number((Number(prev[idx].qty) + qty).toFixed(3)) > p.current_stock) return prev
         return prev.map((x, i) =>
-          i === idx ? { ...x, qty: String(Number(((Number(x.qty) || 0) + 1).toFixed(3))) } : x
+          i === idx ? { ...x, qty: String(Number(((Number(x.qty) || 0) + qty).toFixed(3))) } : x
         )
       }
-      return [...prev, { product_id: p.id, qty: '1', price: String(p.selling_price ?? 0) }]
+      return [...prev, { product_id: p.id, qty: String(qty), price: String(price ?? 0) }]
     })
   }
 
@@ -175,6 +179,7 @@ export default function PosSaleForm({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         if (cart.length > 0 && !scanning && !pending && !redirecting && key) {
           e.preventDefault()
@@ -215,6 +220,8 @@ export default function PosSaleForm({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
         <div ref={catalogRef} className="min-w-0 scroll-mt-20 lg:col-span-7 xl:col-span-8">
+          <SaleEntry vision={vision} disabled={pending || redirecting || scanning} cart={cart} canEditPrice={canEditPrice}
+            allowNegativeStock={allowNegativeStock} addToCart={addToCart} />
           <SaleCatalog onScanning={setScanning} products={products} categories={categories} searchRef={searchRef}
             cartQtyMap={cartQtyMap} addToCart={addToCart} allowNegativeStock={allowNegativeStock} />
 

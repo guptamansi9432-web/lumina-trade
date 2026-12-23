@@ -46,3 +46,15 @@ Apply the pending SQL files in order before deploying the matching app. The midd
 - **Reports** include gross profit by product and category. These allocate discounts proportionally and exclude tax and overhead. Cash reconciliation compares opening cash plus cash activity with the recorded closing count. Editing historical transactions can change the expected amount.
 - **Profile → Inventory team** lets an owner grant another account inventory viewing or counting rights. A count changes inventory only after the owner approves it. This does not grant access to billing, customer data or business finances.
 - **Profile → Business backup and restore** exports a plaintext JSON business snapshot. Store it securely. Restore requires the original owner ID and an empty business at the same schema version. Test recovery in an isolated project. The snapshot excludes Auth accounts, team memberships, pending counts, avatars and Storage objects. Keep independent database and Storage backups. The app sends the entire snapshot in one request, so large accounts can reach hosting limits.
+
+## New Sale shortcuts
+
+- **Quick billing** opens compact cards for best sellers. Tap a card once per unit. Search and categories still work.
+- **Voice** uses English browser dictation where supported. Microphone permission is required and the browser may process audio remotely. **WhatsApp** accepts pasted items. Use commas or new lines, for example `2 kg rice, 3 packets of biscuits`. Remove addresses and phone numbers before matching. Product queries go to Supabase.
+- **Scan bill** reads a printed English bill on this device. Check the text for missing rows. A simple row is `Rice 2 50 100` for two units at 50 each. Only item lines are imported. Verify prices, customer, discounts, tax, payment and date at checkout. Existing cart prices take precedence. Staff use catalog prices.
+- **Find by photo** ranks Stock photos by colour and layout on the device. This downloads catalog thumbnails in batches and can take time on large catalogs. Frame one product tightly and verify the variant. **Read package label** extracts English text for editing and runs automatically if there are no catalog photos.
+- Review items, resolve unmatched products and confirm quantities in stock units before adding to the cart. Saving a sale is a separate action.
+
+### Optional AI identification and handwriting
+
+The local features require no AI key or schema changes. To enable the additional AI buttons, set server-only `SALE_VISION_URL` to a trusted multimodal chat completions endpoint (full HTTPS URL), `SALE_VISION_MODEL` to its model ID, `SALE_VISION_KEY` to its bearer token if required, and `SALE_VISION_USERS` to a comma-separated list of allowed Supabase user UUIDs. Restart the app. The endpoint must accept text and JPEG data URL image parts and return text in `choices[0].message.content`. Configure provider usage limits before enabling paid access. Only pressing the AI button sends the resized photo to that provider. Crop out private details first. Verify extracted text and figures before matching.

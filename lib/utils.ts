@@ -1,11 +1,12 @@
 const cur = process.env.NEXT_PUBLIC_CURRENCY || 'INR'
 const loc = cur === 'INR' ? 'en-IN' : 'en-US'
 export const TZ = process.env.NEXT_PUBLIC_TZ || 'Asia/Kolkata'
-export const money = (n: number | string | null | undefined) =>
-  new Intl.NumberFormat(loc, { style: 'currency', currency: cur }).format(Number(n ?? 0))
+const currencyFormat = new Intl.NumberFormat(loc, { style: 'currency', currency: cur })
+const dateTimeFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: TZ })
+export const money = (n: number | string | null | undefined) => currencyFormat.format(Number(n ?? 0))
 export const num = (n: number | string | null | undefined) => Number(n ?? 0).toLocaleString(loc)
 export const fmtDate = (d: string) =>
-  new Date(d).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: TZ })
+  dateTimeFormat.format(new Date(d))
 export const moneyPlain = (n: number | string | null | undefined) =>
   new Intl.NumberFormat(loc, { style: 'currency', currency: cur, currencyDisplay: 'code' }).format(Number(n ?? 0))
 export const todayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ })
