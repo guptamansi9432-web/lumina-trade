@@ -20,13 +20,14 @@ export default function ProductSelect({
   products, remote = false, suggestion,
   value,
   sale,
-  onChange,
+  onChange, onCreate,
 }: {
   remote?: boolean
   suggestion?: string
   products: SelectableProduct[]
   value: string
   sale: boolean
+  onCreate?: (name: string) => void
   onChange: (productId: string, product?: SelectableProduct) => void
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -157,6 +158,16 @@ export default function ProductSelect({
           role="listbox"
           className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
         >
+          {onCreate && (
+            <button type="button" className="sticky top-0 w-full border-b bg-white px-3 py-3 text-left text-sm font-semibold text-brand hover:underline dark:bg-slate-900"
+              onClick={() => {
+                setOpen(false)
+                setEditing(false)
+                onCreate(editing ? query.trim() : '')
+              }}>
+              + Add new product to stock
+            </button>
+          )}
           {filtered.length ? (
             filtered.map((p, idx) => {
               const isSelected = p.id === value

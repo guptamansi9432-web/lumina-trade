@@ -9,6 +9,7 @@ import { DOC, type Kind } from '@/lib/docs'
 import { usePartyChoices } from './useCatalog'
 import { useUnsaved } from './useUnsaved'
 import BillUpload, { type BillDraft } from './BillUpload'
+import PurchaseProductDialog from './PurchaseProductDialog'
 import ProductSelect, { type SelectableProduct } from '@/components/ProductSelect'
 
 type Party = { id: string; name: string; mobile?: string | null; advance_balance?: number }
@@ -76,6 +77,7 @@ export default function DocForm({ kind, parties: initialParties, products: initi
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [docDate, setDocDate] = useState(initial?.doc_date ?? todayStr())
 
+  const [newProduct, setNewProduct] = useState<{ row: Row; name: string } | null>(null)
   const [products,setProducts] = useState(initialProducts)
   const choices = usePartyChoices(kind, initialParties, party, np?.mobile)
   const parties = choices.rows
@@ -246,7 +248,9 @@ export default function DocForm({ kind, parties: initialParties, products: initi
             <div key={r.k} id={`invoice-line-${r.k}`} className="grid scroll-mt-32 grid-cols-2 gap-2 rounded-lg border p-3 md:grid-cols-12 md:items-start md:border-0 md:p-0">
               <div className="col-span-2 md:col-span-5">
                 <label className="label md:hidden">Product {index + 1}</label>
-                <ProductSelect suggestion={r.suggestion} products={products} value={r.product_id} sale={sale} remote onChange={(id, p) => pick(r.k, id, p)} />
+                <ProductSelect suggestion={r.suggestion} products={products} value={r.product_id} sale={sale} remote
+                  onChange={(id, p) => pick(r.k, id, p)}
+                  onCreate={sale ? undefined : name => setNewProduct({ row: r, name })} />
                 {r.printed && <p className="mt-1 break-words text-xs">Bill · {r.printed}
                   {!r.product_id && <strong className="text-amber-700 dark:text-amber-400"> · Select product</strong>}
                   {r.uncertain && <strong className="text-amber-700 dark:text-amber-400"> · Verify quantity and price</strong>}
@@ -397,6 +401,15 @@ export default function DocForm({ kind, parties: initialParties, products: initi
         <Link href={initial ? `${c.base}/${initial.id}` : c.base} className="btn-outline">Cancel</Link>
       </div>
     </form>
+    {newProduct && <PurchaseProductDialog
+      name={newProduct.name}
+      price={newProduct.row.product_id ? '' : newProduct.row.price}
+      onCancel={() => setNewProduct(null)}
+      onCreated={product => {
+        pick(newProduct.row.k, product.id, product)
+        setNewProduct(null)
+      }}
+    />}
     </>
   )
 }

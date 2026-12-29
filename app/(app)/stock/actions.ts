@@ -56,7 +56,19 @@ export async function deleteCategory(_: CategoryState, fd: FormData): Promise<Ca
 }
 
 export async function saveProduct(_: ProductState, fd: FormData): Promise<ProductState> {
-  const id = (fd.get('id') as string) || null
+  const result = await persistProduct(fd, (fd.get('id') as string) || null)
+  if ('error' in result) return { error: result.error }
+  redirect(safeReturn(fd.get('returnTo'), '/stock'))
+}
+
+export async function createPurchaseProduct(fd: FormData) {
+  // Only the purchase ledger should add the received quantity.
+  fd.set('opening_stock', '0')
+  fd.set('image_url', '')
+  return persistProduct(fd, null)
+}
+
+async function persistProduct(fd: FormData, id: string | null) {
   const p = schema.safeParse(Object.fromEntries(fd))
   if (!p.success) return { error: p.error.issues[0].message }
   const supabase = await createClient()
@@ -104,13 +116,16 @@ export async function saveProduct(_: ProductState, fd: FormData): Promise<Produc
     revalidatePath('/history')
   } else {
     // opening stock is only set on create; afterwards stock changes go through the ledger
-    const { error } = await supabase.from('products').insert({ ...rest, sku, opening_stock, category_id: catId })
+    const { data: product, error } = await supabase.from('products')
+      .insert({ ...rest, sku, opening_stock, category_id: catId })
+      .select('id,name,sku,unit,selling_price,purchase_price,current_stock').single()
     if (error) return { error: error.code === '23505' ? 'That SKU or barcode already exists.' : error.message }
+    revalidatePath('/stock')
+    return { product }
   }
 
-  const returnTo = safeReturn(fd.get('returnTo'), '/stock')
   revalidatePath('/stock')
-  redirect(returnTo)
+  return { product: null }
 }
 
 export async function adjustStock(_: { error?: string; message?: string } | undefined, fd: FormData) {
