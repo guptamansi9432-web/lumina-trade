@@ -59,3 +59,12 @@ body { @apply overflow-x-hidden bg-slate-50 text-brand-ink antialiased transitio
   body:has(> #barcode-sheet) > :not(#barcode-sheet) { display: none !important; }
   body:has(> #barcode-sheet) { background: white; margin: 0; padding: 0; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cart-added { animation: cart-added 1.3s ease-out both; }
+  @keyframes cart-added {
+    0% { opacity: 0; transform: translateY(-8px) scale(.94); }
+    14%, 82% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-4px); }
+  }
+}

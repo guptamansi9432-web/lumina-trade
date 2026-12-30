@@ -11,6 +11,7 @@ import { usePartyChoices, type CatalogItem as PosProduct } from './useCatalog'
 import SaleEntry from './SaleEntry'
 import type { SelectableProduct } from './ProductSelect'
 import SaleCatalog from './SaleCatalog'
+import { useCartFeedback } from './useCartFeedback'
 import { useUnsaved } from './useUnsaved'
 
 export type PosCategory = {
@@ -19,6 +20,7 @@ export type PosCategory = {
 }
 
 type CartItem = {
+  additions: number
   product_id: string
   qty: string
   price: string
@@ -67,6 +69,7 @@ export default function PosSaleForm({
   }, [state, router])
 
   const [cart, setCart] = useState<CartItem[]>([])
+  const { notice, prepareSound } = useCartFeedback(cart)
   const [party, setParty] = useState('')
   const [np, setNp] = useState<{ name: string; mobile: string } | null>(null)
   const [discount, setDiscount] = useState('0')
@@ -105,10 +108,10 @@ export default function PosSaleForm({
       if (idx >= 0) {
         if (!allowNegativeStock && Number((Number(prev[idx].qty) + qty).toFixed(3)) > p.current_stock) return prev
         return prev.map((x, i) =>
-          i === idx ? { ...x, qty: String(Number(((Number(x.qty) || 0) + qty).toFixed(3))) } : x
+          i === idx ? { ...x, additions: x.additions + 1, qty: String(Number(((Number(x.qty) || 0) + qty).toFixed(3))) } : x
         )
       }
-      return [...prev, { product_id: p.id, qty: String(qty), price: String(price ?? 0) }]
+      return [...prev, { product_id: p.id, additions: 1, qty: String(qty), price: String(price ?? 0) }]
     })
   }
 
@@ -121,7 +124,7 @@ export default function PosSaleForm({
         const next = Number(((Number(x.qty) || 0) + delta).toFixed(3))
         if (next <= 0) return []
         if (!allowNegativeStock && next > Number(prod.current_stock)) return [x]
-        return [{ ...x, qty: String(next) }]
+        return [{ ...x, additions: x.additions + (delta > 0 ? 1 : 0), qty: String(next) }]
       })
     )
   }
@@ -198,8 +201,21 @@ export default function PosSaleForm({
   }, [cart.length, pending, redirecting, key, scanning])
 
   return (
-    <form ref={formRef} onSubmit={e => { if (scanning) e.preventDefault() }} action={formAction} className="space-y-4">
+    <form ref={formRef} onClickCapture={prepareSound}
+      onKeyDownCapture={e => { if (e.key === 'Enter') prepareSound() }}
+      onSubmit={e => { if (scanning) e.preventDefault() }} action={formAction} className="space-y-4">
       <input type="hidden" name="payload" value={payload} />
+      <div role="status" className="pointer-events-none fixed inset-x-0 top-16 z-50 !mt-0 flex justify-center px-4">
+        {notice && (
+          <div key={notice.id + ':' + notice.qty} className="cart-added flex max-w-sm min-w-0 items-center gap-2 rounded-full bg-emerald-800 px-4 py-2 text-sm font-medium text-white shadow-lg">
+            <ShoppingBag size={17} className="shrink-0" />
+            {notice.count > 1 ? <span>Added {notice.count} products to cart</span> : <>
+              <span className="truncate">{prodMap.get(notice.id)?.name}</span>
+              <span className="shrink-0">· {notice.qty} in cart</span>
+            </>}
+          </div>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2.5">
