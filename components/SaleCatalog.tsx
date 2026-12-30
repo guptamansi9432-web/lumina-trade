@@ -26,11 +26,11 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
   const frequent = !search && tab === 'frequent'
   const catalog = useCatalog(search, search || tab === 'all' || frequent ? null : tab, !frequent)
   const visibleProducts = frequent ? products : catalog.rows
-  async function scan(code: string) {
+  async function scan(code: string, camera = false) {
     if (!code.trim()) return
     // Clear immediately so a fast keyboard scanner can enter the next code.
     setSearch('')
-    searchRef.current?.focus()
+    if (!camera) searchRef.current?.focus()
     queue.current.push(code.trim())
     if (scanning.current) return
     scanning.current = true
@@ -53,7 +53,7 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
           continue
         }
         latest.current.addToCart(product)
-        last = 'Added ' + product.name
+        last = 'Added ' + product.name + ' · ' + num(inCart + 1) + ' in cart'
       }
       setScanMessage(failures.length ? 'Check these scans before saving — ' + failures.join(', ') : last)
     } finally {
@@ -134,7 +134,7 @@ export default function SaleCatalog({ products, categories, searchRef, cartQtyMa
       </div>
 
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <ScanButton onRead={scan} />
+        <ScanButton onRead={code => scan(code, true)} />
         <button type="button" className={compact ? 'btn' : 'btn-outline'} aria-pressed={compact}
           onClick={() => { setCompact(!compact); if (!compact && products.length) { setSearch(''); setTab('frequent') } }}>
           Quick billing

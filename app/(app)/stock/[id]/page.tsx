@@ -1,3 +1,4 @@
+import BarcodeLabels from '@/components/BarcodeLabels'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { readAll, requireResults, createClient } from '@/lib/supabase/server'
@@ -16,6 +17,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (<div className="space-y-6"><Link href={backHref} className="text-sm text-brand">← Back to Stock</Link>
     <div><h1 className="text-2xl font-bold">{p.name}</h1><p className="text-sm text-slate-500 dark:text-slate-400"><span className="font-mono">{p.sku}</span> · {(p as any).categories?.name ?? 'Uncategorized'} · Buy {money(p.purchase_price)} · Sell {money(p.selling_price)}</p></div>
     <div className="grid gap-4 sm:grid-cols-3">{cards.map(([k, v]) => <div key={k as string} className="card p-5"><div className="text-sm text-slate-500 dark:text-slate-400">{k}</div><div className="mt-2 text-3xl font-bold">{num(v as number)} <span className="text-base font-normal">{p.unit}</span></div></div>)}</div>
+    {p.barcode && <BarcodeLabels code={p.barcode} name={p.name} />}
     <AdjustForm id={id} />
     {groups.map(([title, types]) => <div key={title} className="card overflow-x-auto"><div className="p-4 font-bold">{title}</div><table className="w-full text-sm"><thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>{['Txn', 'Type', 'Qty', 'Before → After', 'Amount', 'Date', 'Description'].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
       <tbody>{m.filter((x) => types.includes(x.movement_type)).map((x) => <tr key={x.id} className="border-t"><td className="px-4 py-2 font-mono">{x.txn_no}</td><td className="px-4 py-2"><TypeBadge t={x.movement_type} /></td>

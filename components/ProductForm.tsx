@@ -177,8 +177,9 @@ export default function ProductForm({ product, categories, existingProducts = []
           <input name="stock_reason" placeholder="e.g. Physical count, restock, or damaged units" className="input" />
         </div>
       )}
-      <label className="block"><span className="label">Barcode (optional)</span>
-        <input name="barcode" className="input" maxLength={80} defaultValue={product?.barcode ?? ''} placeholder="Scan or type a barcode" onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} /></label>
+      <label className="block"><span className="label">Barcode</span>
+        <input name="barcode" className="input" maxLength={80} defaultValue={product?.barcode ?? ''} placeholder="Leave blank to generate automatically" onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} />
+        <span className="text-xs text-slate-500">{product?.barcode ? 'Changing this code invalidates printed labels.' : 'Enter an existing code or leave blank. Print labels from Stock → View.'}</span></label>
       <ProductPhoto initial={product?.image_url} />
       <div><label className="label">Description</label>
         <textarea name="description" defaultValue={product?.description ?? ''} className="input" rows={3} /></div>

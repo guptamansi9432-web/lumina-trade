@@ -54,3 +54,8 @@ body { @apply overflow-x-hidden bg-slate-50 text-brand-ink antialiased transitio
   }
   #purchase-review :is(input, select, textarea, button) { scroll-margin-top: 8rem; }
 }
+
+@media print {
+  body:has(> #barcode-sheet) > :not(#barcode-sheet) { display: none !important; }
+  body:has(> #barcode-sheet) { background: white; margin: 0; padding: 0; }
+}

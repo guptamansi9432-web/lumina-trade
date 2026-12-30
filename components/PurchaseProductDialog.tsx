@@ -59,8 +59,8 @@ export default function PurchaseProductDialog({ name, price, onCancel, onCreated
               {PRODUCT_UNITS.map(unit => <option key={unit}>{unit}</option>)}
             </select>
           </label>
-          <label className="col-span-2"><span className="label">Barcode (optional)</span>
-            <input className="input" name="barcode" />
+          <label className="col-span-2"><span className="label">Barcode</span>
+            <input className="input" name="barcode" placeholder="Leave blank to generate automatically" />
           </label>
           <label><span className="label">Purchase price</span>
             <input className="input" name="purchase_price" type="number" inputMode="decimal" min="0" step="0.01" required defaultValue={price} />
